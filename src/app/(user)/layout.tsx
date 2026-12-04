@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { UserShell } from "@/components/conversations/user-shell";
 import { currentParticipant } from "@/lib/auth/session";
-import { namesOf, participantProfiles } from "@/lib/conversations/names";
+import { participantProfiles } from "@/lib/conversations/names";
 import { UNKNOWN_PROFILE } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
@@ -44,7 +44,7 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
       }))}
       me={profiles[participant.id] ?? UNKNOWN_PROFILE}
       selfId={participant.id}
-      names={namesOf(profiles)}
+      profiles={profiles}
     >
       {children}
     </UserShell>

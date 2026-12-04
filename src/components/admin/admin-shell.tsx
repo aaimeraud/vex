@@ -27,7 +27,7 @@ export function AdminShell({
   rows,
   selfId,
   me,
-  names,
+  profiles,
   memories,
   children,
 }: {
@@ -37,8 +37,8 @@ export function AdminShell({
   selfId: string;
   /** The responder: his photo and name open his settings. */
   me: ParticipantProfile;
-  /** Display names by participant id, for "Camille écrit…". */
-  names: Readonly<Record<string, string>>;
+  /** Names and photos by participant id, for "Camille écrit…" and the memory. */
+  profiles: Readonly<Record<string, ParticipantProfile>>;
   children: ReactNode;
 }) {
   // ["c", id] on /admin/c/[id], [] on /admin.
@@ -48,7 +48,7 @@ export function AdminShell({
   const ownerId = rows.find((row) => row.id === openId)?.ownerId;
 
   return (
-    <TypingProvider selfId={selfId} names={names} conversationIds={rows.map((row) => row.id)}>
+    <TypingProvider selfId={selfId} profiles={profiles} conversationIds={rows.map((row) => row.id)}>
       <MemoryProvider memories={memories} subjectId={conversationOpen ? ownerId : undefined}>
         <div className="flex h-svh gap-panel overflow-hidden p-panel pt-[max(var(--spacing-panel),env(safe-area-inset-top))]">
           <LiveRefresh home="/admin" />
@@ -75,7 +75,7 @@ export function AdminShell({
           </GlassPanel>
           {conversationOpen && ownerId !== undefined && (
             <MemoryPanel
-              subject={{ userId: ownerId, userName: names[ownerId] }}
+              subject={{ userId: ownerId, userName: profiles[ownerId]?.name }}
               className={cn(PANEL, "w-96 shrink-0")}
             />
           )}

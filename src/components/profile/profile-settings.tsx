@@ -40,7 +40,7 @@ export function ProfileSettings({ me, className }: { me: ParticipantProfile; cla
           <Button variant="outline" className={cn("h-auto min-w-0 justify-start gap-2 px-1.5 py-1 text-meta", className)} />
         }
       >
-        <Avatar name={me.name} url={me.avatarUrl} className="size-7 text-sm" />
+        <Avatar profile={me} size="md" />
         <span className="truncate font-medium">{me.name}</span>
         <span className="sr-only">{fr("Ouvrir mes réglages")}</span>
       </SheetTrigger>
@@ -123,7 +123,7 @@ function PhotoSection({ me }: { me: ParticipantProfile }) {
   return (
     <Section title={fr("Photo")}>
       <div className="flex items-center gap-4">
-        <Avatar name={me.name} url={me.avatarUrl} className="size-20 text-3xl" />
+        <Avatar profile={me} size="lg" />
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={saving} onClick={() => picker.current?.click()}>
             {me.avatarUrl === null ? fr("Choisir une photo") : fr("Changer la photo")}

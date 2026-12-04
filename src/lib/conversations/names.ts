@@ -16,8 +16,3 @@ export async function participantProfiles(): Promise<Record<string, ParticipantP
   }
   return Object.fromEntries(data.map((row) => [row.id, profileOf(row)]));
 }
-
-/** Names alone, by id: what the typing line needs. */
-export function namesOf(profiles: Readonly<Record<string, ParticipantProfile>>): Record<string, string> {
-  return Object.fromEntries(Object.entries(profiles).map(([id, profile]) => [id, profile.name]));
-}

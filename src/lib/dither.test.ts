@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ditherInto, type Rgb } from "./dither";
+import { BAYER_LEVELS, bayerRank, ditherInto, ditherMask, type Rgb } from "./dither";
 
 const SOLID: Rgb = [10, 20, 30];
 const DOTS: Rgb = [240, 230, 220];
@@ -52,5 +52,37 @@ describe("ditherInto", () => {
     // Half the 4 × 4 Bayer cell, give or take the contrast boost.
     expect(dots).toBeGreaterThanOrEqual(6);
     expect(dots).toBeLessThanOrEqual(10);
+  });
+});
+
+describe("ditherMask", () => {
+  it("marks the cells that take the dots tone, as ditherInto paints them", () => {
+    const source = flat(8, 8, 128);
+    const out = new Uint8ClampedArray(8 * 8 * 4);
+    ditherInto(source, out, 8, 8, { solid: SOLID, dots: DOTS });
+    const painted = tonesOf(out).map((tone) => tone[0] === DOTS[0]);
+    expect(ditherMask(source, 8, 8)).toEqual(painted);
+  });
+
+  it("is all solid on black and all dots on white", () => {
+    expect(ditherMask(flat(8, 8, 0), 8, 8).every((dot) => !dot)).toBe(true);
+    expect(ditherMask(flat(8, 8, 255), 8, 8).every(Boolean)).toBe(true);
+  });
+
+  it("gives one cell per pixel", () => {
+    expect(ditherMask(flat(8, 8, 90), 8, 8)).toHaveLength(64);
+  });
+});
+
+describe("bayerRank", () => {
+  it("gives every rank once in a 4 × 4 tile", () => {
+    const ranks = Array.from({ length: 16 }, (_, i) => bayerRank(i % 4, Math.floor(i / 4)));
+    expect(new Set(ranks).size).toBe(BAYER_LEVELS);
+    expect(Math.min(...ranks)).toBe(0);
+    expect(Math.max(...ranks)).toBe(BAYER_LEVELS - 1);
+  });
+
+  it("repeats every 4 cells", () => {
+    expect(bayerRank(5, 6)).toBe(bayerRank(1, 2));
   });
 });

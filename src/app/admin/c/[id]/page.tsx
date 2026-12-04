@@ -5,7 +5,7 @@ import { ReplyView } from "@/components/admin/reply-view";
 import { currentParticipant } from "@/lib/auth/session";
 import { isResponder, turnOf } from "@/lib/conversations/inbox";
 import { readReceiptFor } from "@/lib/conversations/read-receipt";
-import { PROFILE_COLUMNS, profileOf } from "@/lib/profile/profile";
+import { PROFILE_COLUMNS, profileOf, UNKNOWN_PROFILE } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -45,8 +45,8 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
   if (conversation.data === null) notFound();
 
   const owner = conversation.data.owner_id;
-  const [profile, ownerRead, hidden] = await Promise.all([
-    supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", owner).maybeSingle(),
+  const [profiles, ownerRead, hidden] = await Promise.all([
+    supabase.from("profiles").select(`id, ${PROFILE_COLUMNS}`),
     supabase
       .from("conversation_reads")
       .select("last_read_at")
@@ -57,9 +57,9 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
   ]);
   // The name labels the user's messages and the composer: without it the
   // view still works, so the error is only logged.
-  if (profile.error !== null) console.error("loading owner profile failed", profile.error.message);
-  const ownerProfile = profile.data === null ? null : profileOf(profile.data);
-  const ownerName = ownerProfile?.name ?? "";
+  if (profiles.error !== null) console.error("loading profiles failed", profiles.error.message);
+  const authors = new Map((profiles.data ?? []).map((row) => [row.id, profileOf(row)]));
+  const ownerName = authors.get(owner)?.name ?? "";
   // "Lu" is a hint: without the read the thread is still right.
   if (ownerRead.error !== null) console.error("loading owner read failed", ownerRead.error.message);
 
@@ -79,8 +79,7 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
     editedAt: m.edited_at,
     // The responder's messages: on the right, and the scroll anchor.
     mine: isResponder(m.author_id, owner),
-    authorName: ownerName,
-    authorAvatarUrl: ownerProfile?.avatarUrl ?? null,
+    author: authors.get(m.author_id) ?? UNKNOWN_PROFILE,
   }));
 
   return (
