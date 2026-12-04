@@ -1,6 +1,11 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
+import { Fragment, useEffect, useState } from "react";
+
+import { Markdown } from "@/components/markdown/markdown";
+import { revealOptions } from "@/components/markdown/reveal-options";
+import { Button } from "@/components/ui/button";
 
 import { Marker, MarkerContent } from "@/components/ui/marker";
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message";
@@ -15,8 +20,6 @@ import {
 import { useDeviceNow } from "@/hooks/use-device-now";
 import { daySeparator, messageTime, sameDay } from "@/lib/dates";
 import { fr } from "@/lib/typography";
-
-import { RevealText } from "./reveal-text";
 
 export type ThreadMessage = {
   id: string;
@@ -36,10 +39,13 @@ export type ThreadMessage = {
 export function Thread({
   messages,
   readReceiptId = null,
+  copyReplies = false,
 }: {
   messages: ThreadMessage[];
   /** The viewer's message the other has read, shown "Lu" (see read-receipt.ts). */
   readReceiptId?: string | null;
+  /** Offers « Copier » under the other's messages (the user's view). */
+  copyReplies?: boolean;
 }) {
   const now = useDeviceNow();
   // The messages already there when the conversation opened: only the ones
@@ -71,7 +77,12 @@ export function Thread({
                     {message.mine ? (
                       <OwnMessage message={message} now={now} read={message.id === readReceiptId} />
                     ) : (
-                      <OtherMessage message={message} now={now} reveal={!initial.has(message.id)} />
+                      <OtherMessage
+                        message={message}
+                        now={now}
+                        reveal={!initial.has(message.id)}
+                        copyReply={copyReplies}
+                      />
                     )}
                   </MessageScrollerItem>
                 </Fragment>
@@ -97,10 +108,9 @@ function OwnMessage({
   return (
     <Message align="end">
       <MessageContent className="items-end gap-1.5">
-        {/* Plain text until the Markdown ticket: line breaks are kept. */}
-        <p className="max-w-4/5 rounded-2xl rounded-br-md border border-glass-edge bg-glass-veil-light px-4 py-3 leading-relaxed whitespace-pre-wrap shadow-glass backdrop-blur-glass-soft">
-          {message.body}
-        </p>
+        <div className="max-w-4/5 min-w-0 rounded-2xl rounded-br-md border border-glass-edge bg-glass-veil-light px-4 py-3 leading-relaxed shadow-glass backdrop-blur-glass-soft">
+          <Markdown>{message.body}</Markdown>
+        </div>
         {now !== null && (
           <time dateTime={message.createdAt} className="px-1 text-meta text-muted-foreground tabular-nums">
             {messageTime(new Date(message.createdAt))}
@@ -116,11 +126,16 @@ function OtherMessage({
   message,
   now,
   reveal,
+  copyReply,
 }: {
   message: ThreadMessage;
   now: Date | null;
   reveal: boolean;
+  copyReply: boolean;
 }) {
+  // Read once: a message that arrived while the conversation was open.
+  // Never on the server, where `reveal` is always false.
+  const [animation] = useState(() => (reveal ? revealOptions() : undefined));
   return (
     <Message>
       <MessageContent className="gap-3">
@@ -132,10 +147,52 @@ function OtherMessage({
             </time>
           )}
         </MessageHeader>
-        <p className="leading-7 whitespace-pre-wrap">
-          {reveal ? <RevealText text={message.body} /> : message.body}
-        </p>
+        <Markdown className="min-w-0 leading-7" reveal={animation}>
+          {message.body}
+        </Markdown>
+        {copyReply && <CopyMessage body={message.body} />}
       </MessageContent>
     </Message>
+  );
+}
+
+// Long enough to read « Copié », short enough to copy again soon.
+const COPIED_FEEDBACK_MS = 2000;
+
+/** Copies the raw Markdown of a reply, as written. */
+function CopyMessage({ body }: { body: string }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+
+  // Back to « Copier » after the feedback, unless the message is gone.
+  useEffect(() => {
+    if (status !== "copied") return;
+    const timer = setTimeout(() => setStatus("idle"), COPIED_FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [status]);
+
+  function copy() {
+    navigator.clipboard.writeText(body).then(
+      () => setStatus("copied"),
+      // No permission, or not a secure page: say so rather than pretend.
+      (error: unknown) => {
+        console.error("copying the message failed", error);
+        setStatus("failed");
+      },
+    );
+  }
+
+  const copied = status === "copied";
+  return (
+    <span className="flex items-center gap-2">
+      <Button variant="ghost" size="sm" className="-ml-2 text-meta text-muted-foreground" onClick={copy}>
+        {copied ? <CheckIcon /> : <CopyIcon />}
+        {copied ? fr("Copié") : fr("Copier")}
+      </Button>
+      {status === "failed" && (
+        <span role="alert" className="text-meta text-destructive">
+          {fr("Impossible de copier le message.")}
+        </span>
+      )}
+    </span>
   );
 }
