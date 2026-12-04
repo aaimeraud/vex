@@ -29,6 +29,7 @@ export const DOCS_NAV: readonly NavSection[] = [
     pages: [
       { slug: "conversations-et-messages", title: "Conversations et messages" },
       { slug: "vue-admin", title: "Vue admin" },
+      { slug: "memoire", title: "Mémoire" },
     ],
   },
   {

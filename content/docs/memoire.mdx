@@ -1,0 +1,48 @@
+export const metadata = {
+  title: "Mémoire",
+  description: "La note privée du répondant sur chaque utilisatrice, à côté de ses conversations.",
+};
+
+# Mémoire
+
+La mémoire est une note en Markdown que le répondant tient sur une utilisatrice : ses repères, ce qu’elle a déjà raconté, ce qu’il ne faut pas oublier. Il y en a une par utilisatrice, partagée par toutes ses conversations. Les exemples suivent Léo (répondant) et Camille (utilisatrice).
+
+## Ce que voit le répondant
+
+Quand Léo ouvre une conversation de Camille dans `/admin`, un troisième panneau « Mémoire » s’affiche à droite.
+
+- Sur un écran large (au moins 1024 px), le panneau est ouvert par défaut. Le bouton « Mémoire » de l’en-tête le ferme et le rouvre.
+- En dessous (téléphone, mais aussi tablette, où trois panneaux ne tiennent pas), il est fermé par défaut. Le même bouton l’ouvre en feuille par le bas, sur 85 % de la hauteur (token `--memory-sheet-height`), pour laisser de la place au clavier.
+- Deux modes : « Lire » affiche la note rendue (le même rendu Markdown que les messages), « Modifier » affiche le texte brut.
+- En bas : le compteur (`312 / 50 000`), l’état (« Non enregistrée » ou « Enregistrée à 16:54 ») et le bouton « Enregistrer ». `Cmd` + `Entrée` (ou `Ctrl` + `Entrée`) enregistre aussi.
+- Fermer le panneau (bouton « Mémoire », croix ou glissement de la feuille) avec des changements non enregistrés demande une confirmation ; confirmer les abandonne. Recharger ou fermer l’onglet aussi : le navigateur affiche son propre avertissement (l’événement [`beforeunload`](https://developer.mozilla.org/fr/docs/Web/API/Window/beforeunload_event)).
+- Passer à une autre conversation, ou revenir à la liste, ne perd rien : le brouillon de chaque utilisatrice est gardé jusqu’à son enregistrement ou son abandon.
+
+Il n’y a pas d’enregistrement automatique : Léo décide quand la note est prête.
+
+Si les notes n’ont pas pu être chargées, la boîte de réception reste utilisable et le panneau l’indique sans permettre d’écrire : enregistrer une copie vide remplacerait la vraie note.
+
+## Ce que Camille ne voit jamais
+
+Rien. Elle ne lit pas la note et n’apprend pas qu’elle existe. Le panneau le rappelle à Léo : « Cette note est privée : Camille ne la voit jamais. »
+
+Ce n’est pas l’interface qui le garantit, c’est la base. La table `public.memories` a la **RLS** activée (Row Level Security : la base filtre chaque ligne selon la personne connectée, voir la [doc Supabase](https://supabase.com/docs/guides/database/postgres/row-level-security)). Ses trois policies (lecture, création, modification) exigent `private.is_responder()`. Une utilisatrice qui interrogerait l’API directement ne recevrait aucune ligne. Il n’y a pas de policy de suppression : vider la note suffit.
+
+## La table
+
+| Colonne | Rôle |
+| -- | -- |
+| `user_id` | la clé, et l’utilisatrice concernée (`profiles.id`, supprimée avec elle) |
+| `content` | le Markdown, 50 000 caractères au plus (contrainte `check`) |
+| `updated_at` | posée par le **trigger** `set_updated_at` (une fonction que PostgreSQL lance à chaque modification, voir la [doc PostgreSQL](https://www.postgresql.org/docs/current/plpgsql-trigger.html)) ; elle donne l’heure affichée |
+
+La ligne n’existe pas avant le premier enregistrement. L’enregistrement est un **upsert** : il crée la ligne si elle manque, il la met à jour sinon (voir [`upsert()`](https://supabase.com/docs/reference/javascript/upsert)). **PostgREST**, le service de Supabase qui traduit les appels du client en SQL ([doc](https://docs.postgrest.org/)), écrit toutes les colonnes qu’il envoie, la clé comprise : c’est pourquoi le droit de modification couvre `user_id` en plus de `content`.
+
+## Le code
+
+- `src/lib/memory/memory.ts` : la limite de 50 000 caractères, comptés comme PostgreSQL les compte (en points de code : « é » ou un emoji simple comptent pour un).
+- `src/lib/memory/actions.ts` : la [Server Action](https://nextjs.org/docs/app/getting-started/mutating-data) `saveMemory`. Elle revérifie la session, le rôle de répondant, l’identifiant (jamais le répondant lui-même) et la longueur avant d’écrire, puis renvoie l’heure d’enregistrement.
+- `src/components/admin/memory.tsx` : `MemoryProvider` (les notes, les brouillons et l’ouverture, gardés par la mise en page admin d’une page à l’autre), le panneau, la feuille et l’éditeur. Le panneau latéral s’affiche en CSS à partir de `lg` : il est déjà là au premier affichage, sans décalage.
+- `src/app/admin/layout.tsx` charge toutes les mémoires une fois ; le panneau prend celle du propriétaire de la conversation ouverte.
+
+Les tests : `supabase/tests/database/memories.test.sql` ([pgTAP](https://pgtap.org/) : qui peut lire et écrire quoi, l’absence de suppression, la limite de longueur) et `src/lib/memory/actions.int.test.ts` (l’action contre la base locale).

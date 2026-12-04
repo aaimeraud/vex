@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // RLS lets the responder read every conversation. Only the last message of
   // each one is needed, for the preview.
   const supabase = await createClient();
-  const [inbox, names, hidden] = await Promise.all([
+  const [inbox, names, hidden, memories] = await Promise.all([
     supabase
       .from("conversations")
       .select("id, title, owner_id, last_message_at, last_message_author_id, unread, archived_at, messages(body)")
@@ -33,6 +33,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     // For "Camille écrit…" in the list and the thread.
     participantNames(),
     supabase.from("hidden_conversations").select("conversation_id"),
+    supabase.from("memories").select("user_id, content, updated_at"),
   ]);
   if (inbox.error !== null) {
     console.error("loading the inbox failed", inbox.error.message);
@@ -45,10 +46,23 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   }
   const hiddenIds = new Set((hidden.data ?? []).map((row) => row.conversation_id));
 
+  if (memories.error !== null) {
+    // The inbox still works; the panel says the note is missing and allows
+    // no editing, since saving an empty copy would replace the real note.
+    console.error("loading memories failed", memories.error.message);
+  }
+
   return (
     <AdminShell
       selfId={participant.id}
       names={names}
+      memories={
+        memories.error === null
+          ? Object.fromEntries(
+              memories.data.map((m) => [m.user_id, { content: m.content, updatedAt: m.updated_at }]),
+            )
+          : null
+      }
       rows={inbox.data.map((c) => ({
         id: c.id,
         title: c.title,

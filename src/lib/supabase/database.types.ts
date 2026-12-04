@@ -59,6 +59,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"memories": {
+                  Row: {
+                    "content": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "content"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "content"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "memories_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"message_versions": {
                   Row: {
                     "body": string,"id": string,"message_id": string,"replaced_at": string

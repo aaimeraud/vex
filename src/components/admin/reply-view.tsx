@@ -15,6 +15,7 @@ import { replyToConversation } from "@/lib/conversations/actions";
 import type { Turn } from "@/lib/conversations/inbox";
 import { fr } from "@/lib/typography";
 
+import { MemoryToggle } from "./memory";
 import { VisibilityButton } from "./visibility-button";
 
 /** One conversation, seen by the responder. */
@@ -74,13 +75,14 @@ export function ReplyView({
             {archived && ` · ${archivedBy(ownerName)}`}
           </span>
         </div>
-        {/* Only an answered conversation can be hidden. */}
-        {(hidden || turn === "answered") && (
-          <span className="ml-auto">
-            {/* key: an error of another conversation never stays on screen. */}
+        <span className="ml-auto flex items-center gap-1">
+          {/* Only an answered conversation can be hidden. key: an error of
+              another conversation never stays on screen. */}
+          {(hidden || turn === "answered") && (
             <VisibilityButton key={conversationId} conversationId={conversationId} hidden={hidden} />
-          </span>
-        )}
+          )}
+          <MemoryToggle />
+        </span>
       </header>
       <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
       <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} />
