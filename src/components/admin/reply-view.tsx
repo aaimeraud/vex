@@ -14,6 +14,8 @@ import { replyToConversation } from "@/lib/conversations/actions";
 import type { Turn } from "@/lib/conversations/inbox";
 import { fr } from "@/lib/typography";
 
+import { VisibilityButton } from "./visibility-button";
+
 /** One conversation, seen by the responder. */
 export function ReplyView({
   conversationId,
@@ -21,6 +23,7 @@ export function ReplyView({
   turn,
   followUp,
   ownerName,
+  hidden,
   messages,
   readReceiptId,
 }: {
@@ -31,6 +34,8 @@ export function ReplyView({
   followUp: boolean;
   /** The display name from the owner's profile, never written in the code. */
   ownerName: string;
+  /** Hidden from the inbox: offers « Afficher » instead of « Masquer ». */
+  hidden: boolean;
   messages: ThreadMessage[];
   readReceiptId: string | null;
 }) {
@@ -63,6 +68,13 @@ export function ReplyView({
             {turn === "to-answer" ? fr("À répondre") : fr("Répondue")}
           </span>
         </div>
+        {/* Only an answered conversation can be hidden. */}
+        {(hidden || turn === "answered") && (
+          <span className="ml-auto">
+            {/* key: an error of another conversation never stays on screen. */}
+            <VisibilityButton key={conversationId} conversationId={conversationId} hidden={hidden} />
+          </span>
+        )}
       </header>
       <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
       <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} />

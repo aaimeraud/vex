@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
 
+import { turnOf } from "./inbox";
 import { validateMessageBody } from "./message";
 import { titleFromMessage } from "./title";
 
@@ -20,6 +21,8 @@ const SESSION_EXPIRED = fr("Ta session a expiré. Reconnecte-toi.");
 const FORBIDDEN = fr("Tu ne peux pas faire cette action.");
 const NOT_FOUND = fr("Cette conversation n'existe pas.");
 const GENERIC = fr("Ton message n'a pas pu être envoyé. Réessaie dans un instant.");
+const NOT_ANSWERED = fr("Cette conversation attend ta réponse : elle ne peut pas être masquée.");
+const NOT_DONE = fr("Ça n'a pas marché. Réessaie dans un instant.");
 
 // PostgreSQL error codes: https://www.postgresql.org/docs/current/errcodes-appendix.html
 const INSUFFICIENT_PRIVILEGE = "42501"; // includes RLS refusals
@@ -76,6 +79,56 @@ export async function markConversationRead(conversationId: string): Promise<Done
   return { ok: true };
 }
 
+/**
+ * Hides an answered conversation from the responder's inbox. The responder
+ * only; hiding twice is fine. The user's next message unhides it (trigger).
+ */
+export async function hideConversation(conversationId: string): Promise<DoneResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  if (participant.role !== "responder") return { ok: false, error: FORBIDDEN };
+  if (!isUuid(conversationId)) return { ok: false, error: NOT_FOUND };
+
+  const supabase = await createClient();
+  const conversation = await supabase
+    .from("conversations")
+    .select("id, owner_id, last_message_author_id")
+    .eq("id", conversationId)
+    .maybeSingle();
+  if (conversation.error !== null) return failure("hideConversation", conversation.error, NOT_FOUND, NOT_DONE);
+  if (conversation.data === null) return { ok: false, error: NOT_FOUND };
+  // RLS refuses it too; checking here gives a clear message.
+  const turn = turnOf({
+    id: conversation.data.id,
+    ownerId: conversation.data.owner_id,
+    lastMessageAuthorId: conversation.data.last_message_author_id,
+  });
+  if (turn === "to-answer") return { ok: false, error: NOT_ANSWERED };
+
+  const { error } = await supabase
+    .from("hidden_conversations")
+    .upsert({ conversation_id: conversationId }, { ignoreDuplicates: true });
+  // A refusal here: the user wrote in between, the conversation awaits a reply.
+  if (error !== null) return failure("hideConversation", error, NOT_ANSWERED, NOT_DONE);
+  return { ok: true };
+}
+
+/** Shows a hidden conversation again. The responder only. */
+export async function showConversation(conversationId: string): Promise<DoneResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  if (participant.role !== "responder") return { ok: false, error: FORBIDDEN };
+  if (!isUuid(conversationId)) return { ok: false, error: NOT_FOUND };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("hidden_conversations")
+    .delete()
+    .eq("conversation_id", conversationId);
+  if (error !== null) return failure("showConversation", error, FORBIDDEN, NOT_DONE);
+  return { ok: true };
+}
+
 // RLS lets both roles write in the conversations they see: each action
 // checks its own role here, on the server.
 async function addMessage(
@@ -110,6 +163,7 @@ function failure(
   action: string,
   error: { code: string; message: string },
   onForbidden: string,
+  onOther: string = GENERIC,
 ): { ok: false; error: string } {
   switch (error.code) {
     case INSUFFICIENT_PRIVILEGE:
@@ -120,6 +174,6 @@ function failure(
       return { ok: false, error: fr("Ce message n'est pas valide.") };
     default:
       console.error(`${action} failed`, error.code, error.message);
-      return { ok: false, error: GENERIC };
+      return { ok: false, error: onOther };
   }
 }
