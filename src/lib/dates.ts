@@ -45,6 +45,11 @@ export function listLabel(date: Date, now: Date): string {
   return sameYear(date, now) ? shortDateFormat.format(date) : shortDateYearFormat.format(date);
 }
 
+/** When a message was edited or replaced: "14:32", "Hier 14:32", "3 nov. 14:32". */
+export function stampTime(date: Date, now: Date): string {
+  return daysBetween(date, now) === 0 ? messageTime(date) : `${listLabel(date, now)} ${messageTime(date)}`;
+}
+
 /** Separator between the days of a thread: "Aujourd’hui", "Hier", "Mardi 1 décembre". */
 export function daySeparator(date: Date, now: Date): string {
   const days = daysBetween(date, now);

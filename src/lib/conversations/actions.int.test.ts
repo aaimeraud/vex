@@ -12,8 +12,10 @@ import {
 
 import {
   createConversation,
+  editMessage,
   hideConversation,
   markConversationRead,
+  messageVersions,
   replyToConversation,
   sendMessage,
   showConversation,
@@ -356,6 +358,106 @@ describe("hideConversation and showConversation", () => {
     expect(await hideConversation("not-an-id")).toEqual({
       ok: false,
       error: expect.stringContaining("n’existe pas"),
+    });
+  });
+});
+
+describe("editMessage and messageVersions", () => {
+  let conversationId: string;
+  let camilleMessage: string;
+  let leoMessage: string;
+
+  beforeAll(async () => {
+    await signInAs(camille);
+    const created = await createConversation("Quel budget ?");
+    if (!created.ok) throw new Error("Test setup failed: conversation not created");
+    conversationId = created.id;
+    const first = await admin.from("messages").select("id").eq("conversation_id", conversationId).single();
+    if (first.error !== null) throw new Error(`Test setup failed: ${first.error.message}`);
+    camilleMessage = first.data.id;
+    await signInAs(leo);
+    const reply = await replyToConversation(conversationId, "Autour de 500 €.");
+    if (!reply.ok) throw new Error("Test setup failed: reply not sent");
+    leoMessage = reply.id;
+  });
+
+  async function messageOf(id: string) {
+    const { data, error } = await admin.from("messages").select("body, edited_at").eq("id", id).single();
+    if (error !== null) throw new Error(`Reading the message failed: ${error.message}`);
+    return data;
+  }
+
+  async function lastMessageOf(id: string) {
+    const { data, error } = await admin
+      .from("conversations")
+      .select("last_message_at, last_message_author_id")
+      .eq("id", id)
+      .single();
+    if (error !== null) throw new Error(`Reading the conversation failed: ${error.message}`);
+    return data;
+  }
+
+  it("edits the caller's message and keeps the previous body as a version", async () => {
+    const before = await lastMessageOf(conversationId);
+    await signInAs(camille);
+
+    expect(await editMessage(camilleMessage, "Quel budget pour un vélo de ville ?")).toEqual({ ok: true });
+
+    expect(await messageOf(camilleMessage)).toEqual({
+      body: "Quel budget pour un vélo de ville ?",
+      edited_at: expect.any(String),
+    });
+    expect(await lastMessageOf(conversationId)).toEqual(before);
+    expect(await messageVersions(camilleMessage)).toEqual({
+      ok: true,
+      versions: [{ id: expect.any(String), body: "Quel budget ?", replacedAt: expect.any(String) }],
+    });
+  });
+
+  it("lets the other participant read the versions, newest first", async () => {
+    await signInAs(leo);
+    expect(await editMessage(leoMessage, "Autour de 600 €.")).toEqual({ ok: true });
+    expect(await editMessage(leoMessage, "Entre 500 et 600 €.")).toEqual({ ok: true });
+
+    await signInAs(camille);
+    const result = await messageVersions(leoMessage);
+
+    expect(result.ok && result.versions.map((v) => v.body)).toEqual(["Autour de 600 €.", "Autour de 500 €."]);
+  });
+
+  it("refuses the other participant's message, and changes nothing", async () => {
+    await signInAs(camille);
+
+    expect(await editMessage(leoMessage, "Rien.")).toEqual({
+      ok: false,
+      error: expect.stringContaining("tes propres messages"),
+    });
+    expect((await messageOf(leoMessage)).body).toBe("Entre 500 et 600 €.");
+  });
+
+  it("applies the same rules as sending", async () => {
+    await signInAs(camille);
+
+    expect(await editMessage(camilleMessage, "  \n ")).toEqual({ ok: false, error: "Ton message est vide." });
+    expect(await editMessage(camilleMessage, "a".repeat(10_001))).toEqual({
+      ok: false,
+      error: expect.stringContaining("dépasse"),
+    });
+  });
+
+  it("shows another account neither the message nor its versions", async () => {
+    await signInAs(sacha);
+
+    expect(await editMessage(camilleMessage, "Rien.")).toMatchObject({ ok: false });
+    expect(await messageVersions(camilleMessage)).toEqual({ ok: true, versions: [] });
+  });
+
+  it("asks to sign in again without a session", async () => {
+    await signOutOfJar();
+
+    expect(await editMessage(camilleMessage, "Rien.")).toEqual({
+      ok: false,
+      error: expect.stringContaining("session"),
     });
   });
 });

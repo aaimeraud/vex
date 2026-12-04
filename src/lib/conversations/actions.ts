@@ -23,6 +23,9 @@ const NOT_FOUND = fr("Cette conversation n'existe pas.");
 const GENERIC = fr("Ton message n'a pas pu être envoyé. Réessaie dans un instant.");
 const NOT_ANSWERED = fr("Cette conversation attend ta réponse : elle ne peut pas être masquée.");
 const NOT_DONE = fr("Ça n'a pas marché. Réessaie dans un instant.");
+const NOT_EDITABLE = fr("Tu ne peux modifier que tes propres messages.");
+const NO_VERSIONS = fr("Les versions précédentes n'ont pas pu être chargées.");
+const NOT_EDITED = fr("Ta modification n'a pas pu être enregistrée. Réessaie dans un instant.");
 
 // PostgreSQL error codes: https://www.postgresql.org/docs/current/errcodes-appendix.html
 const INSUFFICIENT_PRIVILEGE = "42501"; // includes RLS refusals
@@ -127,6 +130,55 @@ export async function showConversation(conversationId: string): Promise<DoneResu
     .eq("conversation_id", conversationId);
   if (error !== null) return failure("showConversation", error, FORBIDDEN, NOT_DONE);
   return { ok: true };
+}
+
+/**
+ * Edits one of the caller's own messages, with the same rules as sending.
+ * The trigger keeps the previous body as a version and sets edited_at; the
+ * conversation's order and turn stay as they were.
+ */
+export async function editMessage(messageId: string, body: string): Promise<DoneResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  if (!isUuid(messageId)) return { ok: false, error: NOT_EDITABLE };
+
+  const validation = validateMessageBody(body);
+  if (!validation.ok) return validation;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("messages")
+    .update({ body: validation.body })
+    .eq("id", messageId)
+    .select("id")
+    .maybeSingle();
+  if (error !== null) return failure("editMessage", error, NOT_EDITABLE, NOT_EDITED);
+  // RLS filters out a message that is not the caller's: no row, no error.
+  if (data === null) return { ok: false, error: NOT_EDITABLE };
+  return { ok: true };
+}
+
+export type MessageVersion = { id: string; body: string; replacedAt: string };
+export type VersionsResult = { ok: true; versions: MessageVersion[] } | { ok: false; error: string };
+
+/** The earlier bodies of a message, newest first. Loaded when asked for. */
+export async function messageVersions(messageId: string): Promise<VersionsResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  if (!isUuid(messageId)) return { ok: false, error: NO_VERSIONS };
+
+  const supabase = await createClient();
+  // RLS: the versions of a message the caller cannot see come back empty.
+  const { data, error } = await supabase
+    .from("message_versions")
+    .select("id, body, replaced_at")
+    .eq("message_id", messageId)
+    .order("replaced_at", { ascending: false });
+  if (error !== null) return failure("messageVersions", error, NO_VERSIONS, NO_VERSIONS);
+  return {
+    ok: true,
+    versions: data.map((v) => ({ id: v.id, body: v.body, replacedAt: v.replaced_at })),
+  };
 }
 
 // RLS lets both roles write in the conversations they see: each action

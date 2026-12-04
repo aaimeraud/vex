@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckIcon, CopyIcon } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { CheckIcon, CopyIcon, PencilIcon } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/markdown/markdown";
 import { revealOptions } from "@/components/markdown/reveal-options";
@@ -21,11 +21,15 @@ import { useDeviceNow } from "@/hooks/use-device-now";
 import { daySeparator, messageTime, sameDay } from "@/lib/dates";
 import { fr } from "@/lib/typography";
 
+import { EditedMark, MessageEditor } from "./message-edit";
+
 export type ThreadMessage = {
   id: string;
   body: string;
   /** ISO date, from the server. */
   createdAt: string;
+  /** ISO date of the last edit, or null if never edited. */
+  editedAt: string | null;
   /** Whether the viewer wrote it. */
   mine: boolean;
   authorName: string;
@@ -105,16 +109,52 @@ function OwnMessage({
   now: Date | null;
   read: boolean;
 }) {
+  const [editing, setEditing] = useState(false);
+  const pencil = useRef<HTMLButtonElement>(null);
+
+  const wasEditing = useRef(false);
+
+  // The editor replaces the bubble: when it closes, focus goes back to the
+  // pencil (mounted again by then) instead of falling to the page.
+  useEffect(() => {
+    if (wasEditing.current && !editing) pencil.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+
   return (
     <Message align="end">
       <MessageContent className="items-end gap-1.5">
-        <div className="max-w-4/5 min-w-0 rounded-2xl rounded-br-md border border-glass-edge bg-glass-veil-light px-4 py-3 leading-relaxed shadow-glass backdrop-blur-glass-soft">
-          <Markdown>{message.body}</Markdown>
-        </div>
+        {editing ? (
+          <MessageEditor messageId={message.id} body={message.body} onClose={() => setEditing(false)} />
+        ) : (
+          <div className="max-w-4/5 min-w-0 rounded-2xl rounded-br-md border border-glass-edge bg-glass-veil-light px-4 py-3 leading-relaxed shadow-glass backdrop-blur-glass-soft">
+            <Markdown>{message.body}</Markdown>
+          </div>
+        )}
+        {/* After hydration only: the time needs the device's time zone, and
+            the pencil sits next to it. */}
         {now !== null && (
-          <time dateTime={message.createdAt} className="px-1 text-meta text-muted-foreground tabular-nums">
-            {messageTime(new Date(message.createdAt))}
-          </time>
+          <span className="flex items-center gap-1">
+            {!editing && (
+              <Button
+                ref={pencil}
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground"
+                // Several messages share the screen: the time tells them apart.
+                aria-label={`${fr("Modifier le message de")} ${messageTime(new Date(message.createdAt))}`}
+                onClick={() => setEditing(true)}
+              >
+                <PencilIcon />
+              </Button>
+            )}
+            <time dateTime={message.createdAt} className="px-1 text-meta text-muted-foreground tabular-nums">
+              {messageTime(new Date(message.createdAt))}
+            </time>
+          </span>
+        )}
+        {now !== null && message.editedAt !== null && (
+          <EditedMark messageId={message.id} editedAt={message.editedAt} now={now} align="end" />
         )}
         {read && <span className="px-1 text-meta text-muted-foreground">{fr("Lu")}</span>}
       </MessageContent>
@@ -150,6 +190,9 @@ function OtherMessage({
         <Markdown className="min-w-0 leading-7" reveal={animation}>
           {message.body}
         </Markdown>
+        {now !== null && message.editedAt !== null && (
+          <EditedMark messageId={message.id} editedAt={message.editedAt} now={now} />
+        )}
         {copyReply && <CopyMessage body={message.body} />}
       </MessageContent>
     </Message>

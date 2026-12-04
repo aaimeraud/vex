@@ -29,7 +29,7 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
       .maybeSingle(),
     supabase
       .from("messages")
-      .select("id, body, author_id, created_at")
+      .select("id, body, author_id, created_at, edited_at")
       .eq("conversation_id", id)
       .order("created_at"),
   ]);
@@ -74,6 +74,7 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
     id: m.id,
     body: m.body,
     createdAt: m.created_at,
+    editedAt: m.edited_at,
     // The responder's messages: on the right, and the scroll anchor.
     mine: isResponder(m.author_id, owner),
     authorName: ownerName,

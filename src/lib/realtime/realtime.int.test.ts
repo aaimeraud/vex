@@ -37,7 +37,7 @@ async function signedInClient(participant: TestParticipant) {
   return client;
 }
 
-/** Collects what this client is told: message bodies, conversation titles, reads. */
+/** Collects what this client is told: message bodies, edits, conversation titles, reads. */
 async function listen(client: SupabaseClient<Database>) {
   const received: string[] = [];
   await new Promise<void>((resolve, reject) => {
@@ -47,6 +47,11 @@ async function listen(client: SupabaseClient<Database>) {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "messages" },
         (payload) => received.push(payload.new.body),
+      )
+      .on<Database["public"]["Tables"]["messages"]["Row"]>(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "messages" },
+        (payload) => received.push(`edit ${payload.new.body}`),
       )
       .on<Database["public"]["Tables"]["conversations"]["Row"]>(
         "postgres_changes",
@@ -113,6 +118,30 @@ describe("Realtime Postgres Changes", () => {
     expect(toLeo).toEqual(expect.arrayContaining([title, body]));
     expect(toSacha).not.toContain(title);
     expect(toSacha).not.toContain(body);
+  });
+
+  it("sends an edit to the conversation's participants only", async () => {
+    const asCamille = await signedInClient(camille);
+    const created = await asCamille.rpc("create_conversation", {
+      title: `Modification ${crypto.randomUUID()}`,
+      body: "Quel budget ?",
+    });
+    expect(created.error).toBeNull();
+    const [toLeo, toSacha] = await Promise.all([
+      signedInClient(leo).then(listen),
+      signedInClient(sacha).then(listen),
+    ]);
+
+    const edited = `Quel budget pour un vélo ? ${crypto.randomUUID()}`;
+    const { error } = await asCamille
+      .from("messages")
+      .update({ body: edited })
+      .eq("conversation_id", created.data ?? "");
+    expect(error).toBeNull();
+    await settle();
+
+    expect(toLeo).toContain(`edit ${edited}`);
+    expect(toSacha).not.toContain(`edit ${edited}`);
   });
 
   it("sends a read to the conversation's participants only", async () => {
