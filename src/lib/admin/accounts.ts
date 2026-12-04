@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Role } from "../auth/role.ts";
+import type { Database } from "../supabase/database.types.ts";
 
 // Account management with the service_role key. Shared by the admin script
 // (scripts/admin.ts) and the test helpers, so both create accounts the same
@@ -20,7 +21,7 @@ export type NewAccount = {
 const DISPLAY_NAME_MAX = 40;
 
 export async function createAccount(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   account: NewAccount,
 ): Promise<{ id: string }> {
   const displayName = account.displayName.trim();
@@ -53,7 +54,7 @@ export async function createAccount(
 }
 
 export async function resetPassword(
-  admin: SupabaseClient,
+  admin: SupabaseClient<Database>,
   email: string,
   password: string,
 ): Promise<void> {
@@ -64,7 +65,7 @@ export async function resetPassword(
   }
 }
 
-export async function deleteAccount(admin: SupabaseClient, id: string): Promise<void> {
+export async function deleteAccount(admin: SupabaseClient<Database>, id: string): Promise<void> {
   const { error } = await admin.auth.admin.deleteUser(id);
   if (error !== null) {
     throw new Error(`Could not delete account ${id}: ${error.code ?? error.message}`);
@@ -76,7 +77,7 @@ export function generatePassword(): string {
   return randomBytes(18).toString("base64url");
 }
 
-async function findAccountId(admin: SupabaseClient, email: string): Promise<string> {
+async function findAccountId(admin: SupabaseClient<Database>, email: string): Promise<string> {
   // Vex has two accounts: the first page always holds them.
   const { data, error } = await admin.auth.admin.listUsers({ perPage: 1000 });
   if (error !== null) {
