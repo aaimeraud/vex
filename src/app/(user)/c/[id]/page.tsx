@@ -21,7 +21,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
     supabase.from("conversations").select("id, title").eq("id", id).maybeSingle(),
     supabase
       .from("messages")
-      .select("id, body, author_id, created_at")
+      .select("id, body, author_id, created_at, edited_at")
       .eq("conversation_id", id)
       .order("created_at"),
     supabase.from("profiles").select("id, display_name"),
@@ -51,6 +51,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
     id: m.id,
     body: m.body,
     createdAt: m.created_at,
+    editedAt: m.edited_at,
     mine: m.author_id === participant.id,
     authorName: names.get(m.author_id) ?? "",
   }));

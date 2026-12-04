@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daySeparator, fullDate, listGroup, listLabel, messageTime } from "./dates";
+import { daySeparator, fullDate, listGroup, listLabel, messageTime, stampTime } from "./dates";
 
 // Local dates: the module formats in the device's time zone.
 const now = new Date(2026, 11, 4, 15, 0); // Friday 4 December 2026, 15:00
@@ -9,6 +9,17 @@ describe("messageTime", () => {
   it("shows hours and minutes", () => {
     expect(messageTime(new Date(2026, 11, 4, 14, 32))).toBe("14:32");
     expect(messageTime(new Date(2026, 11, 4, 9, 5))).toBe("09:05");
+  });
+});
+
+describe("stampTime", () => {
+  it("shows the time alone for today", () => {
+    expect(stampTime(new Date(2026, 11, 4, 8, 7), now)).toBe("08:07");
+  });
+
+  it("adds the day otherwise", () => {
+    expect(stampTime(new Date(2026, 11, 3, 23, 59), now)).toBe("Hier 23:59");
+    expect(stampTime(new Date(2026, 10, 3, 9, 5), now)).toBe("3 nov. 09:05");
   });
 });
 

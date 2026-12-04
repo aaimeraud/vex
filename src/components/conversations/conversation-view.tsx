@@ -41,7 +41,7 @@ export function ConversationView({
         <h1 className="truncate text-meta font-medium">{title}</h1>
       </header>
       <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
-      <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} />
+      <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} copyReplies />
       <TypingLine conversationId={conversationId} />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-1 px-5 pb-[max(--spacing(4),env(safe-area-inset-bottom))] md:px-6">
         <Composer onSend={send} onDraftChange={onDraftChange} placeholder={fr("Écrire à Vex…")} />

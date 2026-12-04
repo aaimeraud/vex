@@ -12,11 +12,12 @@ Une **conversation** est ouverte par l’utilisatrice. Elle contient des **messa
 | Table | Colonnes | Règles |
 | -- | -- | -- |
 | `conversations` | `id`, `owner_id`, `title`, `created_at`, `last_message_at`, `last_message_author_id` | titre de 1 à 100 caractères, jamais « Nouvelle conversation » |
-| `messages` | `id`, `conversation_id`, `author_id`, `body`, `created_at` | corps non vide après `trim`, 10 000 caractères au plus ; supprimés avec leur conversation (`on delete cascade`) |
+| `messages` | `id`, `conversation_id`, `author_id`, `body`, `created_at`, `edited_at` | corps non vide après `trim`, 10 000 caractères au plus ; supprimés avec leur conversation (`on delete cascade`) |
+| `message_versions` | `id`, `message_id`, `body`, `replaced_at` | l’ancien corps d’un message modifié ; écrite par le trigger seulement ; supprimée avec son message |
 
 Le corps d’un message est du **Markdown brut**, jamais du HTML.
 
-Migration : `supabase/migrations/20261204100000_create_conversations_and_messages.sql`.
+Migrations : `supabase/migrations/20261204100000_create_conversations_and_messages.sql`, puis `20261204160000_create_message_versions.sql` pour la modification.
 
 ## Qui peut quoi
 
@@ -27,12 +28,28 @@ La **RLS** (Row Level Security, voir la [doc Supabase](https://supabase.com/docs
 | Lire la conversation de Camille | oui | oui | non (elle n’existe pas pour lui) |
 | Écrire dedans | oui | oui | non |
 | Ouvrir une conversation | oui | non | oui (la sienne) |
-| Modifier ou supprimer un message | non | non | non |
+| Modifier son propre message | oui | oui | non |
+| Modifier le message de l’autre | non | non | non |
+| Lire les versions précédentes | oui | oui | non |
+| Supprimer un message | non | non | non |
 
 Deux protections s’ajoutent à la RLS :
 
 - **Droits par colonne** : un participant ne remplit que `title`, `conversation_id` et `body`. Les identifiants, l’auteur et les dates viennent des valeurs par défaut (`auth.uid()`, `now()`), donc personne ne peut écrire au nom d’un autre.
 - **Colonnes du dernier message** : `last_message_at` et `last_message_author_id` sont tenues par un trigger `security definer`. Personne ne les modifie à la main.
+
+## Modifier un message
+
+Camille et Léo modifient leurs propres messages, sans limite de délai ni de nombre. Le crayon sous la bulle ouvre l’éditeur à sa place : « Enregistrer » ou Cmd/Ctrl + Entrée enregistre, « Annuler » ou Échap referme.
+
+1. La Server Action `editMessage(messageId, body)` relit la session et valide le corps avec `validateMessageBody`, comme un envoi.
+2. Elle met à jour `body` avec le JWT de l’auteur. Le droit par colonne n’ouvre que `body` en modification, et la RLS n’accepte que l’auteur : le message de l’autre ne renvoie aucune ligne, et l’action répond « Tu ne peux modifier que tes propres messages. ».
+3. Le trigger `messages_keep_versions` (avant la mise à jour) copie l’ancien corps dans `message_versions` et remplit `edited_at`. Enregistrer le même texte ne crée pas de version.
+4. Realtime envoie la modification à l’autre participant, dont la page se recharge.
+
+Une modification n’est pas un nouveau message. Le trigger ne touche pas la conversation : ni l’ordre des listes (`last_message_at`), ni « à qui la main » (`last_message_author_id`), ni le « Lu » (qui compare des dates de création). Elle n’envoie aucune notification. Un message déjà « Lu » le reste après une modification : « modifié · heure » signale le changement, et elle ne masque ni ne démasque une conversation.
+
+Sous un message modifié, « modifié · 14:32 » ouvre ses versions précédentes, de la plus récente à la plus ancienne. Elles sont chargées à chaque ouverture par `messageVersions(messageId)` et rendues par le composant [Markdown](./rendu-markdown). Les deux participants les voient ; Sacha ne voit ni le message ni ses versions.
 
 ## Jamais vide
 

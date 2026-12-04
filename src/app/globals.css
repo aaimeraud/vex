@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+/* Streamdown's word fade-in (data-sd-animate) and its keyframes. */
+@import "streamdown/styles.css";
+
+/* Streamdown and its code plugin style their blocks with Tailwind classes:
+   scan their built files so those classes exist. */
+@source "../../node_modules/streamdown/dist/*.js";
+@source "../../node_modules/@streamdown/code/dist/*.js";
 
 /*
  * Design tokens of Vex. Every style value of the app comes from here:
@@ -302,4 +309,59 @@
   translate: none;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Markdown of a message (components/markdown/markdown.tsx). The bubble or
+   the reply already sets the text size and color: blocks only get their
+   spacing, on the spacing scale. */
+.vex-markdown {
+  overflow-wrap: anywhere;
+
+  /* A single Enter is a line break, as it was before Markdown: people write
+     messages, not documents. */
+  & :is(p, li, td, th) {
+    white-space: pre-wrap;
+  }
+
+  & > * + * {
+    margin-top: calc(var(--spacing) * 3);
+  }
+  & :is(ul, ol) {
+    padding-left: calc(var(--spacing) * 5);
+  }
+  & ul {
+    list-style-type: disc;
+  }
+  & ol {
+    list-style-type: decimal;
+  }
+  & :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: var(--font-weight-semibold);
+  }
+  & strong {
+    font-weight: var(--font-weight-semibold);
+  }
+  & blockquote {
+    border-left: calc(var(--spacing) * 0.5) solid var(--border);
+    padding-left: calc(var(--spacing) * 3);
+    color: var(--muted-foreground);
+  }
+  & :not(pre) > code {
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+    padding: 0 calc(var(--spacing) * 1);
+    font-family: var(--font-mono);
+  }
+  & [data-streamdown="link"] {
+    text-decoration: underline;
+    text-underline-offset: calc(var(--spacing) * 0.5);
+  }
+}
+
+/* The word fade-in is decoration: none at all when motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  [data-sd-animate],
+  [data-sd-animate-marker]::marker {
+    animation: none;
+  }
 }

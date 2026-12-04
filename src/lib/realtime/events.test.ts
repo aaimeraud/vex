@@ -8,6 +8,7 @@ const message = {
   author_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   body: "Bonjour",
   created_at: "2026-12-04T10:00:00Z",
+  edited_at: null,
 };
 
 const conversation = {
