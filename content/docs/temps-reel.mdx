@@ -9,7 +9,7 @@ Quand Léo (répondant) répond, la réponse apparaît chez Camille (utilisatric
 
 ## Le flux
 
-1. Une ligne change dans `messages` ou `conversations`. Les deux tables sont dans la publication `supabase_realtime` (migration `20261204120000_publish_conversations_to_realtime.sql`).
+1. Une ligne change dans `messages`, `conversations` ou `conversation_reads`. Ces tables sont dans la publication `supabase_realtime` (migrations `20261204120000_publish_conversations_to_realtime.sql` et `20261204130000_create_conversation_reads.sql`). Une lecture fait apparaître « Lu » chez l’autre, et retire le point « non lue » sur mes autres onglets.
 2. **Realtime** (le service de Supabase qui pousse les changements de la base, voir la [doc Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes)) vérifie chaque insertion et chaque modification avec la RLS de l’abonné. Sacha ne reçoit jamais un message de Camille.
 3. Le navigateur reçoit l’événement dans `src/lib/realtime/live-changes.ts`, le seul module qui s’abonne. Il le traduit en événement typé (`ChangeEvent`, dans `events.ts`).
 4. `LiveRefresh` recharge les données du serveur (`router.refresh()`). Plusieurs événements proches ne déclenchent qu’un rechargement.
@@ -47,7 +47,7 @@ Le fil défile pour montrer le message qui arrive, sauf si le lecteur est remont
 
 ## Les tests
 
-- **Seam A** (`supabase/tests/database/realtime.test.sql`) : la publication contient les deux tables, et leur RLS reste activée.
+- **Seam A** (`supabase/tests/database/realtime.test.sql`) : la publication contient les trois tables, et leur RLS reste activée.
 - **Filtrage par la RLS** (`src/lib/realtime/realtime.int.test.ts`, avec Vitest sur la base locale) : c’est Realtime qui applique la RLS, donc le test passe par de vrais clients Realtime plutôt que par pgTAP.
   Trois clients : la conversation et le message de Camille arrivent chez elle et chez Léo, jamais chez Sacha.
 - **Unitaires** : `keep-subscribed.test.ts` (reconnexions), `events.test.ts` et `reveal.test.ts`.
