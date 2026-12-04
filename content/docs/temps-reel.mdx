@@ -78,7 +78,7 @@ Le fil défile pour montrer le message qui arrive, sauf si le lecteur est remont
 - **Seam A** (`supabase/tests/database/realtime.test.sql`) : la publication contient les trois tables, et leur RLS reste activée.
 - **Filtrage par la RLS** (`src/lib/realtime/realtime.int.test.ts`, avec Vitest sur la base locale) : c’est Realtime qui applique la RLS, donc le test passe par de vrais clients Realtime plutôt que par pgTAP.
   Trois clients : la conversation et le message de Camille arrivent chez elle et chez Léo, jamais chez Sacha.
-- **Unitaires** : `keep-subscribed.test.ts` (reconnexions), `events.test.ts` et `reveal.test.ts`.
+- **Unitaires** : `keep-subscribed.test.ts` (reconnexions) et `events.test.ts`. L’animation est testée avec le rendu Markdown (`revealLength`).
 - **Canaux privés, seam A** (`supabase/tests/database/typing-channels.test.sql`) : la RLS de `realtime.messages` laisse rejoindre et envoyer Camille et Léo, refuse Sacha, l’anonyme, Presence et un nom de canal mal formé.
 - **Canaux privés, de bout en bout** (`realtime.int.test.ts`) : Sacha et l’anonyme ne rejoignent pas le canal ; le signal de Camille arrive chez Léo seulement.
 - **Unitaires** : `typing.test.ts` (cadence de 2 s, arrêt, expiration).

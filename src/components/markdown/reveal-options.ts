@@ -1,7 +1,10 @@
 import type { AnimateOptions } from "streamdown";
 
 import { durationMs } from "@/lib/css-duration";
-import { MAX_STAGGERED_WORDS } from "@/lib/reveal";
+
+// Past this many words, the rest appear with the last one: a long message
+// should not take seconds to finish appearing.
+const MAX_STAGGERED_WORDS = 120;
 
 /**
  * Streamdown's word-by-word fade-in, timed by the motion tokens. Browser
