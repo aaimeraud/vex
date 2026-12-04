@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ConversationView } from "@/components/conversations/conversation-view";
 import { currentParticipant } from "@/lib/auth/session";
 import { readReceiptFor } from "@/lib/conversations/read-receipt";
+import { PROFILE_COLUMNS, profileOf } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -24,7 +25,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
       .select("id, body, author_id, created_at, edited_at")
       .eq("conversation_id", id)
       .order("created_at"),
-    supabase.from("profiles").select("id, display_name"),
+    supabase.from("profiles").select(`id, ${PROFILE_COLUMNS}`),
     // The responder's read: the newest one if the role is ever shared.
     supabase
       .from("conversation_reads")
@@ -41,9 +42,10 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
   }
   if (conversation.data === null) notFound();
 
-  // Names only label the replies: the thread still reads without them.
-  if (profiles.error !== null) console.error("loading names failed", profiles.error.message);
-  const names = new Map((profiles.data ?? []).map((p) => [p.id, p.display_name]));
+  // Names and photos only label the replies: the thread still reads
+  // without them.
+  if (profiles.error !== null) console.error("loading profiles failed", profiles.error.message);
+  const authors = new Map((profiles.data ?? []).map((row) => [row.id, profileOf(row)]));
   // "Lu" is a hint: without the read the thread is still right.
   if (reads.error !== null) console.error("loading reads failed", reads.error.message);
 
@@ -53,7 +55,8 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
     createdAt: m.created_at,
     editedAt: m.edited_at,
     mine: m.author_id === participant.id,
-    authorName: names.get(m.author_id) ?? "",
+    authorName: authors.get(m.author_id)?.name ?? "",
+    authorAvatarUrl: authors.get(m.author_id)?.avatarUrl ?? null,
   }));
 
   return (

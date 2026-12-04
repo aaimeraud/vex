@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/markdown/markdown";
 import { revealOptions } from "@/components/markdown/reveal-options";
+import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 
 import { Marker, MarkerContent } from "@/components/ui/marker";
@@ -33,6 +34,8 @@ export type ThreadMessage = {
   /** Whether the viewer wrote it. */
   mine: boolean;
   authorName: string;
+  /** The author's photo, or null: their initial stands in. */
+  authorAvatarUrl: string | null;
 };
 
 /**
@@ -179,7 +182,8 @@ function OtherMessage({
   return (
     <Message>
       <MessageContent className="gap-3">
-        <MessageHeader className="gap-2.5 px-0 text-meta font-normal">
+        <MessageHeader className="items-center gap-2.5 px-0 text-meta font-normal">
+          <Avatar name={message.authorName} url={message.authorAvatarUrl} className="size-6 text-xs" />
           <span className="font-serif text-foreground">{message.authorName}</span>
           {now !== null && (
             <time dateTime={message.createdAt} className="text-meta tabular-nums">

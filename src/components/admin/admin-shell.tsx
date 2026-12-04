@@ -7,6 +7,8 @@ import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ListBouquet } from "@/components/dither/bouquet";
 import { GlassPanel } from "@/components/glass-panel";
 import { LiveRefresh } from "@/components/live-refresh";
+import { ProfileSettings } from "@/components/profile/profile-settings";
+import type { ParticipantProfile } from "@/lib/profile/profile";
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +26,7 @@ const PANEL = "flex min-h-0 flex-col overflow-hidden rounded-2xl";
 export function AdminShell({
   rows,
   selfId,
+  me,
   names,
   memories,
   children,
@@ -32,6 +35,8 @@ export function AdminShell({
   /** The responder's notes by user id (RLS: his eyes only), null if they failed to load. */
   memories: Readonly<Record<string, StoredMemory>> | null;
   selfId: string;
+  /** The responder: his photo and name open his settings. */
+  me: ParticipantProfile;
   /** Display names by participant id, for "Camille écrit…". */
   names: Readonly<Record<string, string>>;
   children: ReactNode;
@@ -60,7 +65,8 @@ export function AdminShell({
             <nav aria-label={fr("Conversations")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
               <InboxList rows={rows} />
             </nav>
-            <footer className="flex justify-end px-4 pb-4">
+            <footer className="flex items-center justify-between gap-2 px-4 pb-4">
+              <ProfileSettings me={me} className="flex-1" />
               <SignOutButton />
             </footer>
           </GlassPanel>

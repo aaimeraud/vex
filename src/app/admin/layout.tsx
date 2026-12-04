@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { currentParticipant } from "@/lib/auth/session";
 import { turnOf } from "@/lib/conversations/inbox";
-import { participantNames } from "@/lib/conversations/names";
+import { namesOf, participantProfiles } from "@/lib/conversations/names";
 import { previewOf } from "@/lib/conversations/preview";
+import { UNKNOWN_PROFILE } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 
@@ -23,7 +24,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // RLS lets the responder read every conversation. Only the last message of
   // each one is needed, for the preview.
   const supabase = await createClient();
-  const [inbox, names, hidden, memories] = await Promise.all([
+  const [inbox, profiles, hidden, memories] = await Promise.all([
     supabase
       .from("conversations")
       .select("id, title, owner_id, last_message_at, last_message_author_id, unread, archived_at, messages(body)")
@@ -31,7 +32,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       .order("created_at", { referencedTable: "messages", ascending: false })
       .limit(1, { referencedTable: "messages" }),
     // For "Camille écrit…" in the list and the thread.
-    participantNames(),
+    participantProfiles(),
     supabase.from("hidden_conversations").select("conversation_id"),
     supabase.from("memories").select("user_id, content, updated_at"),
   ]);
@@ -55,7 +56,8 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <AdminShell
       selfId={participant.id}
-      names={names}
+      me={profiles[participant.id] ?? UNKNOWN_PROFILE}
+      names={namesOf(profiles)}
       memories={
         memories.error === null
           ? Object.fromEntries(

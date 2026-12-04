@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { ProfileSettings } from "@/components/profile/profile-settings";
 import { ListBouquet } from "@/components/dither/bouquet";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +25,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useDeviceNow } from "@/hooks/use-device-now";
 import { listGroup, listLabel } from "@/lib/dates";
+import type { ParticipantProfile } from "@/lib/profile/profile";
 import { fr } from "@/lib/typography";
 
 import { TypingIndicator } from "./typing-line";
@@ -44,10 +46,10 @@ export type ConversationSummary = {
 /** The user's conversations, newest first, grouped by day; her archives apart. */
 export function ConversationList({
   conversations,
-  displayName,
+  me,
 }: {
   conversations: ConversationSummary[];
-  displayName: string;
+  me: ParticipantProfile;
 }) {
   const pathname = usePathname();
   const now = useDeviceNow();
@@ -139,8 +141,7 @@ export function ConversationList({
         )}
       </SidebarContent>
       <SidebarFooter className="flex-row items-center justify-between gap-2 px-4 pb-4">
-        {/* Settings arrive with the profile ticket; sign-out stays reachable. */}
-        <span className="truncate text-meta font-medium">{displayName}</span>
+        <ProfileSettings me={me} className="flex-1" />
         <SignOutButton />
       </SidebarFooter>
       <SidebarRail />
