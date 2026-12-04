@@ -47,7 +47,7 @@ La fonction s’exécute avec les droits de l’appelant : la RLS s’applique a
 ## Le chemin d’un message
 
 1. Camille tape son message dans le `Composer` et appuie sur Entrée.
-2. Le composant appelle la Server Action `createConversation(body)` (nouvelle conversation) ou `sendMessage(conversationId, body)` (`src/lib/conversations/actions.ts`).
+2. Le composant appelle la Server Action `createConversation(body)` (nouvelle conversation) ou `sendMessage(conversationId, body)` (`src/lib/conversations/actions.ts`). Le répondant, lui, passe par `replyToConversation` : voir [Vue admin](./vue-admin).
 3. L’action relit la session (`currentParticipant`), valide le corps à la main (`validateMessageBody`) et calcule le titre (`titleFromMessage`).
 4. Elle écrit avec le JWT de Camille : la RLS vérifie les droits.
 5. Elle renvoie un résultat minimal, `{ ok: true, id }` ou `{ ok: false, error }` avec une erreur en français. Une conversation invisible donne « Cette conversation n’existe pas. », pour ne pas révéler qu’elle existe.

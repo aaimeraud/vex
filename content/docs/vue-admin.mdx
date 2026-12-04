@@ -1,0 +1,52 @@
+export const metadata = {
+  title: "Vue admin",
+  description: "Ce que voit le répondant, les états calculés et le follow-up.",
+};
+
+# Vue admin
+
+La vue admin (`/admin`) est celle du **répondant**. Il y lit les conversations de l’utilisatrice et y répond. Les exemples suivent Léo (répondant) et Camille (utilisatrice).
+
+## Ce que le répondant peut faire
+
+La RLS lui permet de lire toutes les conversations et tous les messages, et d’écrire dans n’importe quelle conversation. Elle ne lui permet pas :
+
+- d’ouvrir une conversation (seule l’utilisatrice en crée) ;
+- de modifier une conversation : ni la renommer, ni l’archiver ;
+- de supprimer une conversation ou un message.
+
+Les tests de `supabase/tests/database/conversations.test.sql` vérifient chacun de ces refus.
+
+## Deux sections calculées
+
+La liste a deux sections, chacune triée par dernier message, avec son nombre :
+
+| Section | Quand |
+| -- | -- |
+| **À répondre** | le dernier message vient de la propriétaire de la conversation |
+| **Répondues** | le dernier message vient du répondant |
+
+Cet état est **calculé, jamais stocké** : `turnOf` (`src/lib/conversations/inbox.ts`) compare `last_message_author_id` et `owner_id`. Un état stocké pourrait contredire les messages ; un état calculé, jamais.
+
+Quand Camille écrit, sa conversation passe dans « À répondre ». Quand Léo répond, elle passe dans « Répondues ».
+
+## Une ligne de la liste
+
+- le titre ;
+- l’heure, via `listLabel` du module de dates ;
+- l’aperçu du dernier message, précédé de « Vous : » quand Léo l’a écrit.
+
+L’aperçu vient de `previewOf` (`src/lib/conversations/preview.ts`) : le Markdown est retiré, les lignes sont mises bout à bout, et le texte est coupé vers 120 caractères avec « … ». Il resservira aux notifications.
+
+## Répondre et relancer
+
+Léo répond avec la Server Action `replyToConversation(conversationId, body)`. Elle vérifie le rôle côté serveur : l’utilisatrice qui l’appelle reçoit « Tu ne peux pas faire cette action. ». À l’inverse, `sendMessage` est réservée à l’utilisatrice.
+
+Un **follow-up** (une relance), c’est un nouveau message de Léo alors que son dernier message est resté sans réponse. Rien ne l’interdit : la zone de saisie affiche alors « Relancer Camille » au lieu de « Répondre à Camille ». Le prénom vient du profil de l’utilisatrice, jamais du code.
+
+## Mise en page
+
+- **Desktop** : deux panneaux, la liste à gauche et la conversation à droite.
+- **iPhone** : la liste en plein écran, puis la conversation en plein écran avec un chevron pour revenir à la liste.
+
+Dans le fil, les messages de Léo sont à droite dans une bulle et servent d’ancre de défilement. Ceux de Camille sont à gauche, avec son prénom.
