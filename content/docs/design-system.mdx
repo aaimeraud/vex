@@ -1,0 +1,107 @@
+export const metadata = {
+  title: "Design system",
+  description: "Les tokens de Vex et comment en ajouter un.",
+};
+
+# Design system
+
+Toutes les valeurs de style de Vex viennent de **tokens** : des variables CSS définies dans `src/app/globals.css`. Le fichier a deux parties :
+
+1. **Les tokens bruts**, sur `:root`, redéfinis pour le thème sombre (`prefers-color-scheme: dark`).
+2. **Le thème Tailwind** (`@theme`), qui expose ces tokens comme classes utilitaires.
+
+Le thème clair ou sombre suit toujours le système.
+
+## Couleurs
+
+| Token | Classe | Rôle |
+| -- | -- | -- |
+| `--page` | `bg-page` | fond de la page, derrière le verre |
+| `--background`, `--foreground` | `bg-background`, `text-foreground` | fond et texte des surfaces |
+| `--muted-foreground` | `text-muted-foreground` | texte secondaire |
+| `--destructive` | `text-destructive` | erreurs |
+| `--palette-*` | (aucune) | la palette de référence, à ne pas utiliser directement |
+
+Les autres couleurs (`--primary`, `--border`, `--sidebar-*`…) sont celles de [shadcn](https://ui.shadcn.com/docs/theming).
+
+## Encres des moments de la journée
+
+Le moment (matin, journée, soir, nuit) dépend de l’heure de l’appareil. Un script posé dans `<head>` écrit `data-moment` sur `<html>` avant le premier affichage (`src/lib/moment.ts`).
+
+| Moment | Heures | Encre claire | Encre sombre |
+| -- | -- | -- | -- |
+| `matin` | 5 h – 11 h | rouge | rouge clair |
+| `journee` | 11 h – 17 h | bleu nuit | bleu clair |
+| `soir` | 17 h – 22 h | prune | prune claire |
+| `nuit` | 22 h – 5 h | bleu nuit, points jaunes | jaune |
+
+Chaque moment définit trois tokens, `--ink-<moment>-solid`, `-dots` et `-accent`. Les alias `--ink-solid`, `--ink-dots` et `--ink-accent` pointent vers le moment courant :
+
+| Classe | Rôle |
+| -- | -- |
+| `bg-ink` | fond plein du bouquet tramé |
+| `bg-ink-dots` | points de la trame |
+| `bg-ink-accent`, `text-ink-accent` | boutons, pastilles, indicateur de frappe |
+| `text-on-accent` | texte sur un fond `ink-accent` |
+
+```tsx
+<Button className="bg-ink-accent text-on-accent">Envoyer</Button>
+```
+
+## Rayons
+
+Tout dérive de `--radius` (0,625 rem) : `rounded-sm` à `rounded-4xl`.
+
+## Espacements
+
+L’échelle de Tailwind (`--spacing`, 0,25 rem), plus `--spacing-panel` (8 px) pour la marge autour des panneaux en verre : `p-panel`, `m-panel`, `gap-panel`.
+
+## Typographie
+
+| Token | Classe | Police |
+| -- | -- | -- |
+| `--font-sans` | `font-sans` | Geist, le texte courant |
+| `--font-mono` | `font-mono` | Geist Mono, le code |
+| `--font-serif` | `font-serif` | Geist Serif, les titres et la salutation |
+| `--text-meta` | `text-meta` | 13 px, heures et légendes |
+| `--text-greeting` | `text-greeting` | salutation sur mobile |
+| `--text-greeting-lg` | `text-greeting-lg` | salutation sur desktop |
+
+## Verre
+
+| Token | Classe | Rôle |
+| -- | -- | -- |
+| `--glass-blur` | `backdrop-blur-glass` | flou fort du panneau |
+| `--glass-blur-soft` | `backdrop-blur-glass-soft` | flou modéré |
+| `--glass-veil` | `bg-glass-veil` | voile sombre sur le bouquet |
+| `--glass-veil-light` | `bg-glass-veil-light` | voile clair sur la page |
+| `--glass-edge` | `border-glass-edge` | bord lumineux |
+| `--glass-highlight`, `--glass-shadow` | `shadow-glass` | reflet du haut et ombre portée |
+
+Le composant `GlassPanel` (`src/components/glass-panel.tsx`) les assemble.
+
+## Animations
+
+| Token | Valeur | Rôle |
+| -- | -- | -- |
+| `--duration-hover` | 300 ms | survol des éléments cliquables |
+| `--duration-fade` | 900 ms | fondu d’un en-tête de réponse |
+| `--duration-word` | 520 ms | fondu d’un mot |
+| `--duration-word-stagger` | 28 ms | écart entre deux mots |
+| `--duration-dither-blink` | 1,2 s | scintillement de l’avatar tramé |
+| `--ease-reveal` | `ease-reveal` | courbe d’entrée douce |
+
+Une durée s’utilise avec la syntaxe des variables de Tailwind : `duration-(--duration-fade)`.
+
+## Ajouter un token
+
+1. Choisis un nom qui dit le **rôle**, pas la valeur : `--glass-edge`, pas `--white-20`.
+2. Ajoute-le sur `:root` dans `globals.css`. S’il change en thème sombre, redéfinis-le dans le bloc `@media (prefers-color-scheme: dark)`.
+3. S’il doit devenir une classe, expose-le dans le thème :
+   - dans `@theme inline` s’il dépend du thème ou du moment (`--color-glass-edge: var(--glass-edge)`) ;
+   - dans `@theme` s’il est fixe (`--spacing-panel: 0.5rem`).
+
+   Le préfixe donne la famille de classes : `--color-*` pour `bg-`, `text-`, `border-` ; `--radius-*` pour `rounded-` ; `--blur-*` pour `blur-` et `backdrop-blur-` ; `--text-*` pour les tailles ; `--ease-*` pour les courbes. Voir la [doc des variables de thème de Tailwind](https://tailwindcss.com/docs/theme).
+4. Ajoute une ligne dans le tableau de cette page.
+
+Les composants de `src/components/ui/` viennent de shadcn tels quels et gardent quelques valeurs à eux. Le code de Vex, lui, n’écrit aucune valeur en dur.

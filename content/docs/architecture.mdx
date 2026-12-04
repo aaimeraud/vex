@@ -1,0 +1,48 @@
+export const metadata = {
+  title: "Architecture d’ensemble",
+  description: "Les pièces de Vex et le chemin d’une requête.",
+};
+
+# Architecture d’ensemble
+
+Vex est une app [Next.js](https://nextjs.org/docs) (App Router) adossée à [Supabase](https://supabase.com/docs) : PostgreSQL, Auth, Realtime et Storage.
+
+## Les dossiers
+
+| Dossier | Contenu |
+| -- | -- |
+| `src/app/` | Les routes : `/login`, `/` (utilisatrice) et `/admin` (répondant). |
+| `src/lib/` | Les modules : clients Supabase, auth, typographie, moments de la journée. |
+| `src/components/ui/` | Les composants shadcn (Base UI), générés puis ajustés. |
+| `src/proxy.ts` | Le proxy de Next.js 16 (l’ancien `middleware`). |
+| `supabase/migrations/` | Le schéma de la base, migration par migration. |
+| `supabase/tests/` | Les tests pgTAP de la base (seam A). |
+| `scripts/admin.ts` | Le script admin : comptes et mots de passe. |
+| `content/docs/` | Cette documentation, en MDX. |
+| `test/` | Les helpers des tests Vitest (seam B). |
+
+## Trois clients Supabase
+
+| Module | Clé | Où | Pour quoi |
+| -- | -- | -- | -- |
+| `lib/supabase/client.ts` | publishable | navigateur | connexion, lectures, temps réel |
+| `lib/supabase/server.ts` | publishable + cookies | serveur | Server Actions, layouts |
+| `lib/supabase/admin.ts` | `service_role` | serveur seulement | script admin, push, cron |
+
+Les deux premiers agissent **au nom du participant** : la RLS de PostgreSQL vérifie chaque droit. Le troisième contourne la RLS. Il importe `server-only`, si bien qu’un import depuis un composant client casse le build.
+
+## Le chemin de la connexion
+
+1. Le navigateur appelle `signInWithPassword`. La limite de tentatives de Supabase Auth s’applique ainsi à l’adresse IP de l’appareil.
+2. `@supabase/ssr` range la session dans des cookies.
+3. Le navigateur appelle la Server Action `landingPath()`. Le serveur lit le rôle dans le JWT vérifié et renvoie `/admin` ou `/`.
+
+## Qui vérifie quoi
+
+- **Le proxy** (`src/proxy.ts`) rafraîchit la session et redirige un visiteur sans session vers `/login`. C’est un confort, pas une sécurité.
+- **Le layout de `/admin`** vérifie le rôle avec `getClaims()`, qui valide la signature du JWT. `getSession()` lit le cookie sans le vérifier : il n’est jamais utilisé pour décider.
+- **La RLS** encadre chaque lecture et chaque écriture, car le navigateur parle directement à la base.
+
+## Le rôle
+
+Le rôle du répondant est écrit dans `app_metadata.role = 'responder'` par le script admin. Seule la clé `service_role` peut modifier `app_metadata`. Un compte sans rôle est l’utilisatrice. `user_metadata`, que chacun peut modifier, n’est jamais lu pour le rôle.

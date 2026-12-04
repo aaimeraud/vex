@@ -1,0 +1,69 @@
+export const metadata = {
+  title: "Conventions de code",
+  description: "TypeScript, nommage, erreurs, textes de l’interface.",
+};
+
+# Conventions de code
+
+## TypeScript
+
+- Mode `strict`, avec `noUncheckedIndexedAccess` : `tableau[0]` est de type `T | undefined`.
+- Pas de `any`. Pas d’assertion (`as`, `!`) sans un commentaire qui la justifie.
+- `pnpm typecheck` génère les types des routes (`next typegen`), puis lance `tsc --noEmit`.
+
+## Avant chaque commit
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:db
+```
+
+## Nommage
+
+- Code, noms de fichiers, branches et commits en anglais.
+- Exception : le vocabulaire du domaine garde ses mots français quand le glossaire les fixe, comme les moments de la journée (`matin`, `journee`, `soir`, `nuit`).
+- Textes de l’interface et documentation en français, avec tutoiement.
+- Fichiers en `kebab-case` : `sign-out-button.tsx`.
+
+## Erreurs
+
+- Une erreur n’est jamais ignorée en silence : elle est traitée, renvoyée ou au moins loggée.
+- Les erreurs de Supabase Auth se traduisent avec `translateAuthError(error.code)` (`src/lib/auth/errors.ts`). On lit le **code**, jamais le message anglais, qui peut changer. Un code inconnu donne un message générique.
+
+## Textes de l’interface
+
+Les textes sont écrits en dur, sans i18n. Ils passent par `fr()` (`src/lib/typography.ts`), qui applique la typographie française :
+
+```tsx
+<Button>{fr("Se déconnecter")}</Button>
+<p>{fr("Mot de passe oublié ? Contacte Aimeraud")}</p>
+```
+
+| Écrit | Affiché |
+| -- | -- |
+| `l'heure` | `l’heure` (apostrophe courbe) |
+| `Prête ?` | espace fine insécable avant `?`, `!` et `;` |
+| `Note : demain` | espace insécable avant `:` |
+| `"Envoyer"` | `« Envoyer »`, avec espaces insécables |
+
+`fr()` ne touche pas aux heures (`14:32`) ni aux URL. Elle est faite pour les textes de l’interface, pas pour les messages des participants.
+
+## Server Actions
+
+Chaque Server Action :
+
+1. relit la session ;
+2. agit avec le client lié au JWT, pour que la RLS vérifie les droits ;
+3. valide ses entrées à la main ;
+4. ne renvoie qu’un résultat minimal ;
+5. traduit ses erreurs en français.
+
+## Styles
+
+Aucune valeur de style en dur (couleur, rayon, durée, taille) hors des tokens. Voir [le design system](./design-system).
+
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org/fr/) : `type(scope): description`, en anglais, à l’impératif.
