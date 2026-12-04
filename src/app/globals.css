@@ -112,6 +112,8 @@
   /* The list's bunch fades out upwards (a mask: only its opacity counts). */
   --bouquet-rise-mask: linear-gradient(to top, black 35%, transparent);
   --bouquet-rise-height: 45%;
+  /* The memory's bottom sheet on a phone: room for the note and the keyboard. */
+  --memory-sheet-height: 85svh;
 
   /* Motion: durations and curves. */
   --duration-hover: 300ms;
