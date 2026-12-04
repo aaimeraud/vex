@@ -59,16 +59,36 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"messages": {
+                },"message_versions": {
                   Row: {
-                    "author_id": string,"body": string,"conversation_id": string,"created_at": string,"id": string
+                    "body": string,"id": string,"message_id": string,"replaced_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"body": string,"conversation_id": string,"created_at"?: string,"id"?: string
+                    "body": string,"id"?: string,"message_id": string,"replaced_at"?: string
                   }
                   Update: {
-                    "author_id"?: string,"body"?: string,"conversation_id"?: string,"created_at"?: string,"id"?: string
+                    "body"?: string,"id"?: string,"message_id"?: string,"replaced_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "message_versions_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: false
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"messages": {
+                  Row: {
+                    "author_id": string,"body": string,"conversation_id": string,"created_at": string,"edited_at": string | null,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"body": string,"conversation_id": string,"created_at"?: string,"edited_at"?: string | null,"id"?: string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"conversation_id"?: string,"created_at"?: string,"edited_at"?: string | null,"id"?: string
                   }
                   Relationships: [
                     {

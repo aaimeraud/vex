@@ -197,11 +197,16 @@ select throws_ok(
   'the responder cannot rename or archive a conversation'
 );
 
-select throws_ok(
-  $$update public.messages set body = 'Réécrit'
-    where conversation_id = current_setting('test.conversation_id')::uuid$$,
-  '42501', null,
-  'the responder cannot edit messages'
+-- Each participant edits only their own messages (GDEV-102): RLS filters
+-- out the user's, so the update runs and changes nothing.
+update public.messages set body = 'Réécrit'
+  where conversation_id = current_setting('test.conversation_id')::uuid
+    and author_id <> '11111111-1111-1111-1111-111111111111';
+select is(
+  (select count(*)::int from public.messages
+   where conversation_id = current_setting('test.conversation_id')::uuid and body = 'Réécrit'),
+  0,
+  'the responder cannot edit the user''s messages'
 );
 
 select throws_ok(
