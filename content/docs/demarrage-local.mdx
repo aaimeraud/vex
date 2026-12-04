@@ -40,14 +40,14 @@ Il n’y a pas d’écran d’inscription. Le script admin crée les comptes :
 pnpm admin create-local
 ```
 
-Il crée deux comptes fictifs, avec des mots de passe fixes écrits dans `scripts/admin.ts` :
+Il crée deux comptes fictifs et affiche leur mot de passe **une seule fois** : range-les dans ton gestionnaire de mots de passe. Aucun mot de passe n’est écrit dans le dépôt, même en local.
 
 | E-mail | Rôle | Prénom affiché |
 | -- | -- | -- |
 | `repondant@vex.local` | répondant | celui du répondant |
 | `utilisatrice@vex.local` | utilisatrice | celui de l’utilisatrice |
 
-`create-local` refuse de tourner ailleurs que sur le Supabase local.
+`create-local` refuse de tourner ailleurs que sur le Supabase local. Mot de passe perdu : `pnpm admin reset-password --email repondant@vex.local`.
 
 Les autres commandes du script :
 
