@@ -175,10 +175,13 @@ select throws_ok(
   'the responder cannot open a conversation'
 );
 
-select throws_ok(
-  $$delete from public.conversations
-    where id = current_setting('test.conversation_id')::uuid$$,
-  '42501', null,
+-- Deleting is the user's (GDEV-104): RLS filters the row out for him.
+delete from public.conversations
+  where id = current_setting('test.conversation_id')::uuid;
+select is(
+  (select count(*)::int from public.conversations
+   where id = current_setting('test.conversation_id')::uuid),
+  1,
   'the responder cannot delete a conversation'
 );
 
@@ -189,12 +192,12 @@ select throws_ok(
   'the responder cannot delete messages'
 );
 
--- Archiving and renaming will be updates: the responder has no update right.
+-- He renames since GDEV-104 (organize.test.sql), but never archives.
 select throws_ok(
-  $$update public.conversations set title = 'Renommée'
+  $$update public.conversations set archived_at = now()
     where id = current_setting('test.conversation_id')::uuid$$,
   '42501', null,
-  'the responder cannot rename or archive a conversation'
+  'the responder cannot archive a conversation'
 );
 
 -- Each participant edits only their own messages (GDEV-102): RLS filters

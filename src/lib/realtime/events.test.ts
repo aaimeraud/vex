@@ -18,6 +18,7 @@ const conversation = {
   created_at: "2026-12-04T10:00:00Z",
   last_message_at: "2026-12-04T10:00:00Z",
   last_message_author_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  archived_at: null,
 };
 
 const meta = { schema: "public", commit_timestamp: "2026-12-04T10:00:00Z", errors: [] };

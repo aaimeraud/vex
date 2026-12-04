@@ -27,14 +27,14 @@ isOneToOne: false
                   ]
                 },"conversations": {
                   Row: {
-                    "created_at": string,"id": string,"last_message_at": string,"last_message_author_id": string | null,"owner_id": string,"title": string,"unread": boolean | null
+                    "archived_at": string | null,"created_at": string,"id": string,"last_message_at": string,"last_message_author_id": string | null,"owner_id": string,"title": string,"unread": boolean | null
                   }
                   ComputedFields: "unread"
                   Insert: {
-                    "created_at"?: string,"id"?: string,"last_message_at"?: string,"last_message_author_id"?: string | null,"owner_id"?: string,"title": string
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"last_message_at"?: string,"last_message_author_id"?: string | null,"owner_id"?: string,"title": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"last_message_at"?: string,"last_message_author_id"?: string | null,"owner_id"?: string,"title"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"last_message_at"?: string,"last_message_author_id"?: string | null,"owner_id"?: string,"title"?: string
                   }
                   Relationships: [
                     
