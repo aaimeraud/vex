@@ -67,9 +67,7 @@ En production, désactiver **« Allow public access »** dans les réglages Real
 
 Un message de l’autre, arrivé **depuis l’ouverture de la conversation**, apparaît mot par mot en fondu. Les messages déjà là à l’ouverture s’affichent tels quels.
 
-Realtime livre un message d’un bloc, pas mot par mot. La révélation progressive se fait donc dans le navigateur : `revealSegments` (`src/lib/reveal.ts`) découpe le texte en mots en gardant les espaces et les retours à la ligne. Chaque mot reçoit un délai égal à sa position multipliée par `--duration-word-stagger` (28 ms), et un fondu de `--duration-word`. Après 120 mots, les suivants apparaissent avec le dernier, pour qu’un long message ne mette pas des secondes à s’afficher.
-
-`prefers-reduced-motion` désactive l’animation : les classes passent par la variante `motion-safe` de Tailwind.
+Realtime livre un message d’un bloc, pas mot par mot. La révélation progressive se fait donc dans le navigateur, par l’animation de Streamdown : son réglage est décrit dans [Rendu Markdown](./rendu-markdown), ses durées dans [Design system](./design-system).
 
 ## Le défilement
 

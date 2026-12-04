@@ -1,0 +1,82 @@
+export const metadata = {
+  title: "Rendu Markdown",
+  description: "Le composant unique qui affiche le Markdown, ses réglages de sécurité et pourquoi chacun existe.",
+};
+
+# Rendu Markdown
+
+Camille (utilisatrice) et Léo (répondant) écrivent en Markdown : listes, tableaux, liens, code coloré. La base stocke toujours le **Markdown brut**, jamais du HTML. Le rendu se fait dans le navigateur de celui qui lit.
+
+Un message est écrit par quelqu’un d’autre et s’affiche chez toi : c’est l’endroit classique d’une faille **XSS** (un texte qui contient du code qui s’exécute dans le navigateur du lecteur). D’où une règle : tout le Markdown de l’app passe par un seul composant, `Markdown` (`src/components/markdown/markdown.tsx`). Les messages aujourd’hui ; les versions précédentes d’un message et la mémoire du répondant l’utiliseront quand elles existeront.
+
+## Streamdown
+
+Le composant s’appuie sur [Streamdown](https://streamdown.ai/docs) (`streamdown`), et sur son plugin de code `@streamdown/code`, qui colore le code avec [Shiki](https://shiki.style/).
+
+Le rendu passe par une chaîne d’outils : le Markdown devient un arbre (remark), puis un arbre HTML (rehype), puis des éléments React. Un **plugin rehype** transforme l’arbre HTML au passage, par exemple pour retirer ce qui est dangereux.
+
+## Les réglages, un par un
+
+| Réglage | Valeur | Pourquoi |
+| -- | -- | -- |
+| `rehypePlugins` | `imagesAsText`, `sanitize`, `undoubleClobberPrefix`, `harden` | voir le piège plus bas |
+| `skipHtml` | activé | le HTML collé dans un message reste du texte |
+| `disallowedElements` | `["img"]` | une image chargerait une adresse que le lecteur n’a pas choisie ; `imagesAsText` l’a déjà remplacée par son texte, c’est le second verrou |
+| `unwrapDisallowed` | activé | le texte d’un élément retiré reste visible |
+| `linkSafety` | activé | une fenêtre demande confirmation avant d’ouvrir un lien |
+| `plugins.code` | `@streamdown/code` | code coloré, en thème clair et sombre |
+| `controls` | « Copier » pour le code, rien d’autre | pas de téléchargement, ni de contrôles de tableau, de Mermaid ou d’image |
+| `translations` | textes en français | les boutons et la fenêtre de lien |
+| `components.inlineCode` | `InlineCode` | un code en ligne de 24 caractères au plus ne se coupe pas en fin de ligne |
+
+Ni Mermaid ni les formules mathématiques ne sont activés : ce sont des plugins à part, qu’on ne passe pas.
+
+### Le piège : `rehypePlugins` remplace la liste par défaut
+
+Streamdown a une liste de plugins par défaut : `raw`, `sanitize`, `undoubleClobberPrefix`, `harden`. Passer `rehypePlugins` **remplace** cette liste, il ne la complète pas.
+
+- Oublier `sanitize` en ajoutant un plugin, c’est rendre le HTML sans filtre.
+- Garder `raw`, c’est transformer le HTML collé en vrais éléments, `<img onerror>` compris.
+
+Le composant reprend donc chaque plugin voulu par son nom (`defaultRehypePlugins[nom]`), sans `raw`, et ajoute devant `imagesAsText`, qui remplace chaque image par son texte alternatif : `![un chat](…)` affiche « un chat ». Si Streamdown renomme un plugin, le composant lève une erreur et les tests échouent : jamais de rendu silencieusement non filtré.
+
+### Les liens
+
+`sanitize` ([rehype-sanitize](https://github.com/rehypejs/rehype-sanitize)) garde seulement les protocoles de sa liste par défaut : `http`, `https`, `irc`, `ircs`, `mailto`, `xmpp`. Streamdown ajoute `tel` et son protocole interne `streamdown` à sa copie du schéma : le composant les retire.
+
+Un lien refusé (`javascript:`, `data:`, `tel:`…) perd son adresse. `harden` passe ensuite : par défaut, il afficherait un lien sans adresse comme « texte [blocked] », en anglais et en gris hors tokens. Avec `linkBlockPolicy: "text-only"`, il ne reste que le texte du lien.
+
+Avec `linkSafety`, un lien s’affiche comme un bouton. Un clic ouvre « Ouvrir le lien externe ? » avec l’adresse complète, « Copier le lien » et « Ouvrir le lien ».
+
+## L’animation
+
+Un message de l’autre, arrivé depuis l’ouverture de la conversation, apparaît mot par mot en fondu. C’est l’animation de Streamdown (`animated`), réglée par les tokens du design system :
+
+- `revealOptions()` (`src/components/markdown/reveal-options.ts`) lit `--duration-word`, `--duration-word-stagger` et `--ease-reveal` dans le CSS de la page, avec `durationMs` (`src/lib/css-duration.ts`) ;
+- après 120 mots (`maxBacklogMs`), les suivants apparaissent avec le dernier.
+
+Deux détails de Streamdown à connaître :
+
+- il n’anime qu’en mode `streaming` : le composant passe en `streaming` seulement pour un message qui arrive, avec `parseIncompleteMarkdown` désactivé (le message est déjà complet) ;
+- il désactive « Copier » du code tant qu’il anime : le composant arrête l’animation quand le dernier mot est arrivé (`revealLength`).
+
+`prefers-reduced-motion` coupe l’animation, par une règle de `globals.css`.
+
+## Le style
+
+Streamdown écrit ses classes Tailwind dans ses fichiers compilés. `globals.css` les déclare avec `@source` pour que Tailwind v4 les génère, et importe `streamdown/styles.css` (les images clés de l’animation). La classe `.vex-markdown` garde les retours à la ligne simples (`white-space: pre-wrap` sur les paragraphes, items et cellules : on écrit un message, pas un document), et règle les espacements, les listes, les citations et le code en ligne avec les tokens (`--spacing`, `--muted`, `--radius-sm`, `--font-mono`).
+
+## Copier une réponse
+
+Dans la vue de Camille, « Copier » sous chaque réponse de Léo copie le Markdown brut du message. Si le navigateur refuse (page non sécurisée, permission refusée), un message le dit au lieu de faire comme si c’était copié.
+
+## Le poids
+
+Mesuré au `next build`, JavaScript chargé à l’ouverture d’une conversation (gzip) : de 144 Ko à 357 Ko. L’analyse Markdown et le filtrage pèsent environ 150 Ko, le moteur Shiki environ 63 Ko. Les grammaires de chaque langage se chargent à la demande.
+
+## Les tests
+
+- **XSS, seam B** (`markdown.test.ts`) : `<img src=x onerror=…>`, `<script>`, un lien `javascript:`, une image Markdown et un `<a onclick>` ne produisent aucun élément ni attribut dangereux, et aucune image, en mode statique comme en mode `streaming` (message qui arrive). Le HTML collé reste visible en texte, une image garde son texte alternatif, et seuls les protocoles par défaut de rehype-sanitize donnent un lien.
+- **Rendu** : listes, tableaux et bouton de lien sont bien produits.
+- **Unitaires** : `css-duration.test.ts` et `revealLength`.
+- Le reste (couleurs Shiki en clair et sombre, fenêtre de lien, animation, copie) se vérifie à la main.
