@@ -69,6 +69,7 @@ function redirectKeepingCookies(request: NextRequest, from: NextResponse, path: 
 }
 
 export const config = {
-  // Everything but Next.js assets and static files.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Everything but Next.js assets, static files and the public docs site
+  // (/docs: no session, no Supabase).
+  matcher: ["/((?!_next/static|_next/image|docs(?:/|$)|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };

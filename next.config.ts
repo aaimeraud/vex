@@ -15,6 +15,10 @@ const nextConfig: NextConfig = {
   },
 };
 
-const withMDX = createMDX({});
+// remark-gfm: tables and task lists in the docs. Named as a string, as
+// Turbopack requires (plugins cannot be passed as functions).
+const withMDX = createMDX({
+  options: { remarkPlugins: ["remark-gfm"] },
+});
 
 export default withMDX(nextConfig);
