@@ -11,8 +11,9 @@ Vex est une app [Next.js](https://nextjs.org/docs) (App Router) adossée à [Sup
 
 | Dossier | Contenu |
 | -- | -- |
-| `src/app/` | Les routes : `/login`, `/` (utilisatrice) et `/admin` (répondant). |
-| `src/lib/` | Les modules : clients Supabase, auth, typographie, moments de la journée. |
+| `src/app/` | Les routes : `/login`, `/admin` (répondant) et le groupe `(user)` de l’utilisatrice : `/` (nouvelle conversation) et `/c/[id]` (une conversation). |
+| `src/lib/` | Les modules : clients Supabase, auth, conversations, dates, typographie, moments de la journée. |
+| `src/components/conversations/` | La vue de l’utilisatrice : liste, fil, zone de saisie. |
 | `src/components/ui/` | Les composants shadcn (Base UI), générés puis ajustés. |
 | `src/proxy.ts` | Le proxy de Next.js 16 (l’ancien `middleware`). |
 | `supabase/migrations/` | Le schéma de la base, migration par migration. |
