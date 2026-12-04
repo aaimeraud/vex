@@ -8,7 +8,7 @@ import { isUuid } from "@/lib/uuid";
 
 import { turnOf } from "./inbox";
 import { validateMessageBody } from "./message";
-import { titleFromMessage } from "./title";
+import { titleFromMessage, validateTitle } from "./title";
 
 // Every write goes through these actions. Each one re-reads the session,
 // validates its input by hand, writes with the caller's JWT so that RLS checks
@@ -179,6 +179,86 @@ export async function messageVersions(messageId: string): Promise<VersionsResult
     ok: true,
     versions: data.map((v) => ({ id: v.id, body: v.body, replacedAt: v.replaced_at })),
   };
+}
+
+/** Renames a conversation. Both participants; 1 to 100 characters. */
+export async function renameConversation(conversationId: string, title: string): Promise<DoneResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  if (!isUuid(conversationId)) return { ok: false, error: NOT_FOUND };
+
+  const validation = validateTitle(title);
+  if (!validation.ok) return validation;
+
+  return updateConversation("renameConversation", conversationId, { title: validation.title });
+}
+
+/** Moves one of her conversations to her archives. The user only. */
+export async function archiveConversation(conversationId: string): Promise<DoneResult> {
+  return changeArchive("archiveConversation", conversationId, new Date().toISOString());
+}
+
+/** Brings an archived conversation back to her main list. The user only. */
+export async function unarchiveConversation(conversationId: string): Promise<DoneResult> {
+  return changeArchive("unarchiveConversation", conversationId, null);
+}
+
+/**
+ * Deletes one of her conversations for good, with its messages, versions,
+ * reads and hiding (on delete cascade). The user only; there is no trash.
+ */
+export async function deleteConversation(conversationId: string): Promise<DoneResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  // RLS refuses it too; checking here gives a clear message.
+  if (participant.role !== "user") return { ok: false, error: FORBIDDEN };
+  if (!isUuid(conversationId)) return { ok: false, error: NOT_FOUND };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("conversations")
+    .delete()
+    .eq("id", conversationId)
+    .select("id")
+    .maybeSingle();
+  if (error !== null) return failure("deleteConversation", error, NOT_FOUND, NOT_DONE);
+  // RLS filters out a conversation that is not hers: nothing deleted.
+  if (data === null) return { ok: false, error: NOT_FOUND };
+  return { ok: true };
+}
+
+async function changeArchive(
+  logLabel: string,
+  conversationId: string,
+  archivedAt: string | null,
+): Promise<DoneResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  // RLS and a trigger refuse it too; checking here gives a clear message.
+  if (participant.role !== "user") return { ok: false, error: FORBIDDEN };
+  if (!isUuid(conversationId)) return { ok: false, error: NOT_FOUND };
+
+  return updateConversation(logLabel, conversationId, { archived_at: archivedAt });
+}
+
+async function updateConversation(
+  logLabel: string,
+  conversationId: string,
+  changes: { title: string } | { archived_at: string | null },
+): Promise<DoneResult> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("conversations")
+    .update(changes)
+    .eq("id", conversationId)
+    .select("id")
+    .maybeSingle();
+  // validateTitle() applies the table's rules: only reached if they drift.
+  if (error?.code === CHECK_VIOLATION) return { ok: false, error: fr("Ce titre n'est pas valide.") };
+  if (error !== null) return failure(logLabel, error, FORBIDDEN, NOT_DONE);
+  // RLS filters out a conversation the caller cannot change: no row.
+  if (data === null) return { ok: false, error: NOT_FOUND };
+  return { ok: true };
 }
 
 // RLS lets both roles write in the conversations they see: each action

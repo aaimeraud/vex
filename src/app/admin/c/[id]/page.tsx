@@ -24,7 +24,7 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
   const [conversation, messages] = await Promise.all([
     supabase
       .from("conversations")
-      .select("id, title, owner_id, last_message_author_id")
+      .select("id, title, owner_id, last_message_author_id, archived_at")
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -89,6 +89,7 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
       ownerName={ownerName}
       // As in the inbox: a conversation to answer is never shown hidden.
       hidden={hidden.data !== null && turn === "answered"}
+      archived={conversation.data.archived_at !== null}
       messages={thread}
       readReceiptId={readReceiptFor(thread, ownerRead.data?.last_read_at ?? null)}
     />

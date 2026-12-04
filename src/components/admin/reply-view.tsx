@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Composer, type SendResult } from "@/components/conversations/composer";
+import { ConversationTitle } from "@/components/conversations/conversation-title";
 import { ReadMarker } from "@/components/conversations/read-marker";
 import { Thread, type ThreadMessage } from "@/components/conversations/thread";
 import { TypingLine } from "@/components/conversations/typing-line";
@@ -24,6 +25,7 @@ export function ReplyView({
   followUp,
   ownerName,
   hidden,
+  archived,
   messages,
   readReceiptId,
 }: {
@@ -36,6 +38,8 @@ export function ReplyView({
   ownerName: string;
   /** Hidden from the inbox: offers « Afficher » instead of « Masquer ». */
   hidden: boolean;
+  /** Archived by the user: said in the header, nothing else changes. */
+  archived: boolean;
   messages: ThreadMessage[];
   readReceiptId: string | null;
 }) {
@@ -63,9 +67,11 @@ export function ReplyView({
           <span className="sr-only">{fr("Retour à la liste")}</span>
         </Button>
         <div className="flex min-w-0 flex-col">
-          <h1 className="truncate text-meta font-medium">{title}</h1>
+          {/* key: a field left open never follows to another conversation. */}
+          <ConversationTitle key={conversationId} conversationId={conversationId} title={title} />
           <span className="text-meta text-muted-foreground">
             {turn === "to-answer" ? fr("À répondre") : fr("Répondue")}
+            {archived && ` · ${archivedBy(ownerName)}`}
           </span>
         </div>
         {/* Only an answered conversation can be hidden. */}
@@ -88,6 +94,11 @@ export function ReplyView({
       </div>
     </>
   );
+}
+
+// Only the user archives: the owner's name says who did.
+function archivedBy(ownerName: string): string {
+  return ownerName === "" ? fr("archivée") : `${fr("archivée par")} ${ownerName}`;
 }
 
 // fr() is for the interface's own text, never for a participant's name.
