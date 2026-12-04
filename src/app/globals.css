@@ -88,8 +88,9 @@
   /* Text on an accent ground. */
   --ink-on-accent: oklch(1 0 0);
 
-  /* Radii. */
+  /* Radii, and the thinnest line (table rows of the docs). */
   --radius: 0.625rem;
+  --border-hairline: 1px;
 
   /* Glass: blur, veil (tint over the bouquet), edge and top highlight. */
   --glass-blur: 24px;
@@ -399,6 +400,92 @@
   & [data-streamdown="link"] {
     text-decoration: underline;
     text-underline-offset: calc(var(--spacing) * 0.5);
+  }
+}
+
+/* A page of the docs site (/docs, content/docs/*.mdx): long-form reading,
+   every value from the tokens. */
+.vex-docs {
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-top: calc(var(--spacing) * 4);
+  }
+  & h1 {
+    font-family: var(--font-serif);
+    font-size: var(--text-greeting-lg);
+    line-height: var(--text-greeting-lg--line-height);
+  }
+  & :is(h2, h3) {
+    margin-top: calc(var(--spacing) * 10);
+    font-weight: var(--font-weight-semibold);
+  }
+  & h2 {
+    font-size: var(--text-xl);
+  }
+  & h3 {
+    font-size: var(--text-lg);
+  }
+  & .docs-anchor {
+    margin-left: calc(var(--spacing) * 2);
+    color: var(--muted-foreground);
+    opacity: 0;
+    text-decoration: none;
+  }
+  & :is(h2, h3):hover .docs-anchor,
+  & .docs-anchor:focus-visible {
+    opacity: 1;
+  }
+  & :is(ul, ol) {
+    padding-left: calc(var(--spacing) * 6);
+  }
+  & ul {
+    list-style-type: disc;
+  }
+  & ol {
+    list-style-type: decimal;
+  }
+  & li + li {
+    margin-top: calc(var(--spacing) * 1.5);
+  }
+  & a:not(.docs-anchor) {
+    color: var(--ink-accent);
+    text-decoration: underline;
+    text-underline-offset: calc(var(--spacing) * 0.5);
+  }
+  & strong {
+    font-weight: var(--font-weight-semibold);
+  }
+  & blockquote {
+    border-left: calc(var(--spacing) * 0.5) solid var(--border);
+    padding-left: calc(var(--spacing) * 4);
+    color: var(--muted-foreground);
+  }
+  & :not(pre) > code {
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+    padding: 0 calc(var(--spacing) * 1);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  & .docs-table {
+    overflow-x: auto;
+  }
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  & :is(th, td) {
+    border-bottom: var(--border-hairline) solid var(--border);
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+    text-align: left;
+    vertical-align: top;
+  }
+  & th {
+    font-weight: var(--font-weight-semibold);
   }
 }
 
