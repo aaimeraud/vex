@@ -1,90 +1,30 @@
-# [PROJECT NAME]
+# Vex
 
-<!--
-  Replace every [PLACEHOLDER]. Delete comments before publishing if desired.
-  Keep this README focused on what users need to understand and use the project.
--->
+Une messagerie au look de chat IA, où c'est un humain qui répond. PWA installable, entièrement en français.
 
-<!-- Project logo or banner:
-<p align="center">
-  <img src="https://raw.githubusercontent.com/aaimeraud/REPOSITORY/main/docs/assets/banner.svg"
-       alt="[PROJECT NAME] banner" width="800">
-</p>
--->
+Stack : Next.js 16 (App Router, TypeScript strict), shadcn (Base UI, Tailwind v4) et Supabase.
 
-<p align="center">
-  <strong>[SHORT PROJECT DESCRIPTION]</strong>
-</p>
+## Démarrer
 
-<!-- Customizable badges: keep only the badges that apply to the project. -->
-<p align="center">
-  <a href="https://github.com/aaimeraud/REPOSITORY/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/aaimeraud/REPOSITORY/ci.yml?branch=main&label=CI" alt="CI status">
-  </a>
-  <a href="https://github.com/aaimeraud/REPOSITORY/releases">
-    <img src="https://img.shields.io/github/v/release/aaimeraud/REPOSITORY?display_name=tag" alt="Latest release">
-  </a>
-  <a href="https://github.com/aaimeraud/REPOSITORY/blob/main/LICENSE">
-    <img src="https://img.shields.io/github/license/aaimeraud/REPOSITORY" alt="License">
-  </a>
-  <!-- Add coverage, package, documentation, or community badges here. -->
-</p>
-
-## Overview
-
-[Explain the problem this project solves, who it is for, and why it exists.]
-
-## Features
-
-- [Feature or capability]
-- [Feature or capability]
-- [Feature or capability]
-
-## Requirements
-
-- [Runtime or platform requirement]
-- [Dependency or service requirement]
-
-## Installation
-
-```shell
-# Replace with the canonical installation command.
-[INSTALL COMMAND]
+```bash
+pnpm install
+supabase start
+cp .env.example .env.local   # puis remplir avec `supabase status -o env`
+pnpm admin create-local
+pnpm dev
 ```
 
-## Usage
+Le détail est dans [`content/docs/demarrage-local.mdx`](./content/docs/demarrage-local.mdx).
 
-```shell
-# Replace with a minimal, working example.
-[USAGE COMMAND]
+## Vérifier
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test      # Vitest : modules purs et Server Actions (Supabase local)
+pnpm test:db   # pgTAP : RLS et schéma
 ```
-
-<!-- Optional screenshot or demo:
-<p align="center">
-  <img src="docs/assets/screenshot.png" alt="[PROJECT NAME] screenshot" width="800">
-</p>
--->
 
 ## Documentation
 
-Read the [documentation](./docs/) or visit [DOCUMENTATION URL].
-
-## Contributing
-
-Contributions are welcome. See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for
-development setup, commit conventions, and pull request expectations.
-
-## Support
-
-Use [GitHub Issues](https://github.com/aaimeraud/REPOSITORY/issues) for reproducible
-bugs and feature requests. For questions, use the project discussions or
-support channel documented here.
-
-## Security
-
-Please do not report security vulnerabilities in public issues. Follow the
-instructions in [`SECURITY.md`](./SECURITY.md), when available.
-
-## License
-
-Distributed under the [LICENSE](./LICENSE) ([LICENSE NAME]) license.
+Le dossier [`content/docs/`](./content/docs/) : démarrage en local, architecture, conventions de code, design system et tests.

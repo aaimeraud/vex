@@ -1,0 +1,83 @@
+export const metadata = {
+  title: "Tests",
+  description: "Les deux seams de test et leurs helpers.",
+};
+
+# Tests
+
+Un bon test vérifie un comportement visible de l’extérieur : ce qu’un participant peut lire ou écrire, ce qu’une action renvoie. Chaque règle a un test du cas autorisé et un test du cas refusé.
+
+Vex a deux **seams** (points d’entrée des tests). Pas d’e2e navigateur en v1.
+
+## Seam A : la base (pgTAP)
+
+```bash
+pnpm test:db   # = supabase test db
+```
+
+Les fichiers `supabase/tests/database/*.test.sql` utilisent [pgTAP](https://pgtap.org/) sur la base locale. Chaque test tourne dans une transaction annulée à la fin (`begin` … `rollback`).
+
+Pour agir **en tant que** participant, on change de rôle PostgreSQL et on pose les claims du JWT :
+
+```sql
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub": "22222222-2222-2222-2222-222222222222", "role": "authenticated"}', true);
+```
+
+`auth.uid()` renvoie alors ce `sub`, et la RLS s’applique. `set local role anon` simule un visiteur sans compte. Exemple complet : `supabase/tests/database/profiles.test.sql`, avec Camille (utilisatrice) et Léo (répondant).
+
+## Seam B : Vitest
+
+```bash
+pnpm test
+```
+
+Deux projets Vitest :
+
+| Projet | Fichiers | Besoin |
+| -- | -- | -- |
+| `unit` | `src/**/*.test.ts` | rien : modules purs |
+| `integration` | `src/**/*.int.test.ts` | le Supabase local (`supabase start`) |
+
+Le projet `integration` lit l’URL et les clés avec `supabase status` au démarrage : aucune clé n’est écrite dans un fichier. Il remplace `cookies()` de `next/headers` par un pot de cookies en mémoire (`test/cookie-jar.ts`), qui joue le rôle du navigateur.
+
+### Les helpers (`test/participants.ts`)
+
+| Helper | Rôle |
+| -- | -- |
+| `createTestParticipant(role)` | crée un compte confirmé et son profil, avec un e-mail aléatoire |
+| `deleteTestParticipant(p)` | supprime le compte (et son profil, en cascade) |
+| `signInAs(p)` | se connecte comme le navigateur et laisse la session dans le pot |
+| `signOutOfJar()` | vide le pot : l’appel suivant se fait sans session |
+| `redirectOf(promise)` | renvoie le chemin d’un `redirect()` de Next.js |
+
+### Appeler une Server Action
+
+Une Server Action est une fonction asynchrone : le test l’appelle directement.
+
+```ts
+let camille: TestParticipant;
+let leo: TestParticipant;
+
+beforeAll(async () => {
+  camille = await createTestParticipant("user", "Camille");
+  leo = await createTestParticipant("responder", "Léo");
+});
+
+afterAll(async () => {
+  await Promise.all([deleteTestParticipant(camille), deleteTestParticipant(leo)]);
+});
+
+it("envoie l’utilisatrice sur /", async () => {
+  await signInAs(camille);
+  expect(await landingPath()).toBe("/");
+});
+
+it("envoie le répondant sur /admin", async () => {
+  await signInAs(leo);
+  expect(await landingPath()).toBe("/admin");
+});
+```
+
+Chaque fichier crée ses propres comptes : les tests ne dépendent jamais des comptes de `pnpm admin create-local`.

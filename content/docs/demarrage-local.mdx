@@ -1,0 +1,77 @@
+export const metadata = {
+  title: "Démarrage en local",
+  description: "Installer, lancer Supabase et l’app, créer les comptes de test.",
+};
+
+# Démarrage en local
+
+Vex tourne en local avec deux processus : Supabase (dans Docker) et le serveur Next.js.
+
+## Prérequis
+
+- Node.js 26 ou plus et [pnpm](https://pnpm.io/).
+- Docker, par exemple [OrbStack](https://orbstack.dev/) sur macOS.
+- Le [CLI Supabase](https://supabase.com/docs/guides/local-development/cli/getting-started).
+
+## Première installation
+
+```bash
+pnpm install
+supabase start
+```
+
+`supabase start` lance PostgreSQL, Auth, Realtime et Storage, puis applique les migrations de `supabase/migrations/`.
+
+Copie ensuite `.env.example` en `.env.local` et remplis les valeurs avec celles de `supabase status -o env` :
+
+| Variable de `.env.local` | Valeur dans `supabase status` |
+| -- | -- |
+| `NEXT_PUBLIC_SUPABASE_URL` | `API_URL` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `PUBLISHABLE_KEY` |
+| `SUPABASE_SERVICE_ROLE_KEY` | `SERVICE_ROLE_KEY` |
+
+`.env.local` est ignoré par git. La clé `service_role` contourne la RLS : elle ne sort jamais de ce fichier.
+
+## Créer les comptes
+
+Il n’y a pas d’écran d’inscription. Le script admin crée les comptes :
+
+```bash
+pnpm admin create-local
+```
+
+Il crée deux comptes fictifs, avec des mots de passe fixes écrits dans `scripts/admin.ts` :
+
+| E-mail | Rôle | Prénom affiché |
+| -- | -- | -- |
+| `repondant@vex.local` | répondant | celui du répondant |
+| `utilisatrice@vex.local` | utilisatrice | celui de l’utilisatrice |
+
+`create-local` refuse de tourner ailleurs que sur le Supabase local.
+
+Les autres commandes du script :
+
+```bash
+# Un compte avec un mot de passe aléatoire, affiché une seule fois.
+pnpm admin create --role user --email camille@example.com --name Camille
+
+# Un nouveau mot de passe aléatoire, affiché une seule fois.
+pnpm admin reset-password --email camille@example.com
+```
+
+## Lancer l’app
+
+```bash
+pnpm dev
+```
+
+Ouvre `http://localhost:3000`. Le répondant arrive sur `/admin`, l’utilisatrice sur `/`.
+
+## Repartir de zéro
+
+```bash
+supabase db reset
+pnpm admin create-local
+```
+
+`supabase db reset` efface la base locale et rejoue toutes les migrations.
