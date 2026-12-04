@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { GlassPanel } from "@/components/glass-panel";
+import { LiveRefresh } from "@/components/live-refresh";
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,7 @@ export function AdminShell({ rows, children }: { rows: InboxRow[]; children: Rea
 
   return (
     <div className="flex h-svh gap-panel overflow-hidden p-panel pt-[max(var(--spacing-panel),env(safe-area-inset-top))]">
+      <LiveRefresh />
       <GlassPanel
         className={cn(PANEL, "w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
       >
