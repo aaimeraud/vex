@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ReplyView } from "@/components/admin/reply-view";
 import { currentParticipant } from "@/lib/auth/session";
 import { isResponder, turnOf } from "@/lib/conversations/inbox";
+import { readReceiptFor } from "@/lib/conversations/read-receipt";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -43,15 +44,30 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
   if (conversation.data === null) notFound();
 
   const owner = conversation.data.owner_id;
-  const profile = await supabase
-    .from("profiles")
-    .select("display_name")
-    .eq("id", owner)
-    .maybeSingle();
+  const [profile, ownerRead] = await Promise.all([
+    supabase.from("profiles").select("display_name").eq("id", owner).maybeSingle(),
+    supabase
+      .from("conversation_reads")
+      .select("last_read_at")
+      .eq("conversation_id", id)
+      .eq("participant_id", owner)
+      .maybeSingle(),
+  ]);
   // The name labels the user's messages and the composer: without it the
   // view still works, so the error is only logged.
   if (profile.error !== null) console.error("loading owner profile failed", profile.error.message);
   const ownerName = profile.data?.display_name ?? "";
+  // "Lu" is a hint: without the read the thread is still right.
+  if (ownerRead.error !== null) console.error("loading owner read failed", ownerRead.error.message);
+
+  const thread = messages.data.map((m) => ({
+    id: m.id,
+    body: m.body,
+    createdAt: m.created_at,
+    // The responder's messages: on the right, and the scroll anchor.
+    mine: isResponder(m.author_id, owner),
+    authorName: ownerName,
+  }));
 
   return (
     <ReplyView
@@ -64,14 +80,8 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
       })}
       followUp={isResponder(conversation.data.last_message_author_id, owner)}
       ownerName={ownerName}
-      messages={messages.data.map((m) => ({
-        id: m.id,
-        body: m.body,
-        createdAt: m.created_at,
-        // The responder's messages: on the right, and the scroll anchor.
-        mine: isResponder(m.author_id, owner),
-        authorName: ownerName,
-      }))}
+      messages={thread}
+      readReceiptId={readReceiptFor(thread, ownerRead.data?.last_read_at ?? null)}
     />
   );
 }

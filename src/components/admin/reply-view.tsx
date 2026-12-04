@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Composer, type SendResult } from "@/components/conversations/composer";
+import { ReadMarker } from "@/components/conversations/read-marker";
 import { Thread, type ThreadMessage } from "@/components/conversations/thread";
 import { replyToConversation } from "@/lib/conversations/actions";
 import type { Turn } from "@/lib/conversations/inbox";
@@ -19,6 +20,7 @@ export function ReplyView({
   followUp,
   ownerName,
   messages,
+  readReceiptId,
 }: {
   conversationId: string;
   title: string;
@@ -28,6 +30,7 @@ export function ReplyView({
   /** The display name from the owner's profile, never written in the code. */
   ownerName: string;
   messages: ThreadMessage[];
+  readReceiptId: string | null;
 }) {
   const router = useRouter();
 
@@ -58,7 +61,8 @@ export function ReplyView({
           </span>
         </div>
       </header>
-      <Thread key={conversationId} messages={messages} />
+      <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
+      <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} />
       <div className="mx-auto w-full max-w-2xl px-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] md:px-6">
         <Composer
           onSend={send}

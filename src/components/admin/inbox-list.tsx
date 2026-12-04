@@ -8,6 +8,7 @@ import { inboxSections, isResponder } from "@/lib/conversations/inbox";
 import { listLabel } from "@/lib/dates";
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
+import { UnreadDot } from "@/components/conversations/unread-dot";
 
 export type InboxRow = {
   id: string;
@@ -16,6 +17,8 @@ export type InboxRow = {
   /** ISO date, from the server. */
   lastMessageAt: string;
   lastMessageAuthorId: string | null;
+  /** A message of the user is newer than the responder's last read. */
+  unread: boolean;
   /** The last message as one line of plain text. */
   preview: string;
 };
@@ -68,7 +71,10 @@ function Section({
                 )}
               >
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-meta font-medium">{row.title}</span>
+                  <span className={cn("truncate text-meta", row.unread ? "font-semibold" : "font-medium")}>
+                    {row.title}
+                  </span>
+                  {row.unread && <UnreadDot />}
                   {/* The device's time zone: shown once hydrated. */}
                   {now !== null && (
                     <span className="ml-auto shrink-0 text-meta text-muted-foreground tabular-nums">

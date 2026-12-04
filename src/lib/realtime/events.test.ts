@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { conversationEvent, messageEvent } from "./events";
+import { conversationEvent, messageEvent, readEvent } from "./events";
 
 const message = {
   id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -63,6 +63,26 @@ describe("conversationEvent", () => {
   it("ignores a delete without an id", () => {
     expect(
       conversationEvent({ ...meta, table: "conversations", eventType: "DELETE", new: {}, old: {} }),
+    ).toBeNull();
+  });
+});
+
+describe("readEvent", () => {
+  const read = {
+    conversation_id: conversation.id,
+    participant_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+    last_read_at: "2026-12-04T10:01:00Z",
+  };
+
+  it("turns a new or moved read into a read event", () => {
+    expect(
+      readEvent({ ...meta, table: "conversation_reads", eventType: "UPDATE", new: read, old: {} }),
+    ).toEqual({ kind: "read", read });
+  });
+
+  it("ignores a delete: read rows only go with their conversation", () => {
+    expect(
+      readEvent({ ...meta, table: "conversation_reads", eventType: "DELETE", new: {}, old: {} }),
     ).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import { titleFromMessage } from "./title";
 // the rights, and returns a minimal result with errors in French.
 
 export type ActionResult = { ok: true; id: string } | { ok: false; error: string };
+export type DoneResult = { ok: true } | { ok: false; error: string };
 
 const SESSION_EXPIRED = fr("Ta session a expiré. Reconnecte-toi.");
 const FORBIDDEN = fr("Tu ne peux pas faire cette action.");
@@ -56,6 +57,23 @@ export async function replyToConversation(
   body: string,
 ): Promise<ActionResult> {
   return addMessage("replyToConversation", "responder", conversationId, body);
+}
+
+/**
+ * Records that the caller has read the conversation up to now. Called when
+ * it opens, then regularly while it stays visible.
+ */
+export async function markConversationRead(conversationId: string): Promise<DoneResult> {
+  const participant = await currentParticipant();
+  if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  if (!isUuid(conversationId)) return { ok: false, error: NOT_FOUND };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("mark_conversation_read", {
+    conversation_id: conversationId,
+  });
+  if (error !== null) return failure("markConversationRead", error, NOT_FOUND);
+  return { ok: true };
 }
 
 // RLS lets both roles write in the conversations they see: each action

@@ -10,7 +10,12 @@ import {
   type TestParticipant,
 } from "../../../test/participants";
 
-import { createConversation, replyToConversation, sendMessage } from "./actions";
+import {
+  createConversation,
+  markConversationRead,
+  replyToConversation,
+  sendMessage,
+} from "./actions";
 
 const admin = createAdminClient();
 let camille: TestParticipant;
@@ -224,6 +229,63 @@ describe("replyToConversation", () => {
     signOutOfJar();
 
     expect(await replyToConversation(conversationId, "Bonjour")).toEqual({
+      ok: false,
+      error: "Ta session a expiré. Reconnecte-toi.",
+    });
+  });
+});
+
+describe("markConversationRead", () => {
+  let conversationId: string;
+
+  beforeAll(async () => {
+    await signInAs(camille);
+    const result = await createConversation("Une question à lire");
+    if (!result.ok) throw new Error(result.error);
+    conversationId = result.id;
+  });
+
+  async function readersOf(id: string) {
+    const { data, error } = await admin
+      .from("conversation_reads")
+      .select("participant_id")
+      .eq("conversation_id", id);
+    if (error !== null) throw new Error(`Reading the reads failed: ${error.message}`);
+    return data.map((row) => row.participant_id).sort();
+  }
+
+  it("records the responder's read, then the user's", async () => {
+    await signInAs(leo);
+    expect(await markConversationRead(conversationId)).toEqual({ ok: true });
+
+    await signInAs(camille);
+    expect(await markConversationRead(conversationId)).toEqual({ ok: true });
+
+    expect(await readersOf(conversationId)).toEqual([camille.id, leo.id].sort());
+  });
+
+  it("hides the conversation from another account", async () => {
+    await signInAs(sacha);
+
+    expect(await markConversationRead(conversationId)).toEqual({
+      ok: false,
+      error: "Cette conversation n’existe pas.",
+    });
+  });
+
+  it("refuses an identifier that is not a conversation id", async () => {
+    await signInAs(camille);
+
+    expect(await markConversationRead("pas-un-uuid")).toEqual({
+      ok: false,
+      error: "Cette conversation n’existe pas.",
+    });
+  });
+
+  it("asks to sign in again without a session", async () => {
+    signOutOfJar();
+
+    expect(await markConversationRead(conversationId)).toEqual({
       ok: false,
       error: "Ta session a expiré. Reconnecte-toi.",
     });

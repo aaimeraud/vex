@@ -17,7 +17,7 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
   const [conversations, profile] = await Promise.all([
     supabase
       .from("conversations")
-      .select("id, title, last_message_at")
+      .select("id, title, last_message_at, unread")
       .order("last_message_at", { ascending: false }),
     supabase.from("profiles").select("display_name").eq("id", participant.id).maybeSingle(),
   ]);
@@ -36,6 +36,8 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
         id: c.id,
         title: c.title,
         lastMessageAt: c.last_message_at,
+        // A computed field: null only for a row PostgREST could not compute.
+        unread: c.unread === true,
       }))}
       displayName={profile.data?.display_name ?? ""}
     >

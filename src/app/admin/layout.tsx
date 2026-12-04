@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("conversations")
-    .select("id, title, owner_id, last_message_at, last_message_author_id, messages(body)")
+    .select("id, title, owner_id, last_message_at, last_message_author_id, unread, messages(body)")
     .order("last_message_at", { ascending: false })
     .order("created_at", { referencedTable: "messages", ascending: false })
     .limit(1, { referencedTable: "messages" });
@@ -40,6 +40,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         ownerId: c.owner_id,
         lastMessageAt: c.last_message_at,
         lastMessageAuthorId: c.last_message_author_id,
+        unread: c.unread === true,
         preview: previewOf(c.messages[0]?.body ?? ""),
       }))}
     >
