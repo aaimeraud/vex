@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { PanelBouquet } from "@/components/dither/bouquet";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import type { ParticipantProfile } from "@/lib/profile/profile";
 
 import { ConversationList, type ConversationSummary } from "./conversation-list";
 import { TypingProvider } from "./typing-provider";
@@ -13,13 +14,14 @@ import { TypingProvider } from "./typing-provider";
 /** The user view: the conversation list, and the current screen beside it. */
 export function UserShell({
   conversations,
-  displayName,
+  me,
   selfId,
   names,
   children,
 }: {
   conversations: ConversationSummary[];
-  displayName: string;
+  /** The signed-in user: her photo and name open her settings. */
+  me: ParticipantProfile;
   selfId: string;
   /** Display names by participant id, for "Léo écrit…". */
   names: Readonly<Record<string, string>>;
@@ -32,7 +34,7 @@ export function UserShell({
     <TypingProvider selfId={selfId} names={names} conversationIds={conversations.map((c) => c.id)}>
       <SidebarProvider className="h-svh overflow-hidden">
         <LiveRefresh home="/" />
-        <ConversationList conversations={conversations} displayName={displayName} />
+        <ConversationList conversations={conversations} me={me} />
         <SidebarInset className="isolate m-panel h-[calc(100svh-2*var(--spacing-panel))] overflow-hidden rounded-2xl border border-glass-edge bg-ink shadow-glass md:ml-0">
           <PanelBouquet veiled={inConversation} />
           {children}

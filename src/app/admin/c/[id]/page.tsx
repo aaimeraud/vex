@@ -5,6 +5,7 @@ import { ReplyView } from "@/components/admin/reply-view";
 import { currentParticipant } from "@/lib/auth/session";
 import { isResponder, turnOf } from "@/lib/conversations/inbox";
 import { readReceiptFor } from "@/lib/conversations/read-receipt";
+import { PROFILE_COLUMNS, profileOf } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -45,7 +46,7 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
 
   const owner = conversation.data.owner_id;
   const [profile, ownerRead, hidden] = await Promise.all([
-    supabase.from("profiles").select("display_name").eq("id", owner).maybeSingle(),
+    supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", owner).maybeSingle(),
     supabase
       .from("conversation_reads")
       .select("last_read_at")
@@ -57,7 +58,8 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
   // The name labels the user's messages and the composer: without it the
   // view still works, so the error is only logged.
   if (profile.error !== null) console.error("loading owner profile failed", profile.error.message);
-  const ownerName = profile.data?.display_name ?? "";
+  const ownerProfile = profile.data === null ? null : profileOf(profile.data);
+  const ownerName = ownerProfile?.name ?? "";
   // "Lu" is a hint: without the read the thread is still right.
   if (ownerRead.error !== null) console.error("loading owner read failed", ownerRead.error.message);
 
@@ -78,6 +80,7 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
     // The responder's messages: on the right, and the scroll anchor.
     mine: isResponder(m.author_id, owner),
     authorName: ownerName,
+    authorAvatarUrl: ownerProfile?.avatarUrl ?? null,
   }));
 
   return (

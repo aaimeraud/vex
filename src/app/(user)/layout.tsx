@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 
 import { UserShell } from "@/components/conversations/user-shell";
 import { currentParticipant } from "@/lib/auth/session";
-import { participantNames } from "@/lib/conversations/names";
+import { namesOf, participantProfiles } from "@/lib/conversations/names";
+import { UNKNOWN_PROFILE } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 
@@ -15,13 +16,14 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
   if (participant.role === "responder") redirect("/admin");
 
   const supabase = await createClient();
-  const [conversations, names] = await Promise.all([
+  const [conversations, profiles] = await Promise.all([
     supabase
       .from("conversations")
       .select("id, title, last_message_at, unread, archived_at")
       .order("last_message_at", { ascending: false }),
-    // Her own name for the footer, the responder's for "Léo écrit…".
-    participantNames(),
+    // Her own name and photo for the footer, the responder's name for
+    // "Léo écrit…".
+    participantProfiles(),
   ]);
   if (conversations.error !== null) {
     // Shown by the nearest error boundary; the cause stays in the logs.
@@ -40,9 +42,9 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
         unread: c.unread === true,
         archived: c.archived_at !== null,
       }))}
-      displayName={names[participant.id] ?? ""}
+      me={profiles[participant.id] ?? UNKNOWN_PROFILE}
       selfId={participant.id}
-      names={names}
+      names={namesOf(profiles)}
     >
       {children}
     </UserShell>
