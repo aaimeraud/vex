@@ -1,0 +1,101 @@
+"use client";
+
+import { ArrowUpIcon } from "lucide-react";
+import { useState, type KeyboardEvent } from "react";
+
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
+import { fr } from "@/lib/typography";
+import { cn } from "@/lib/utils";
+
+export type SendResult = { ok: true } | { ok: false; error: string };
+
+/**
+ * Message input: Enter sends, Shift+Enter adds a line. The draft is only
+ * cleared once the server has saved the message, so nothing is lost on error.
+ */
+export function Composer({
+  onSend,
+  placeholder,
+  autoFocus = false,
+  tall = false,
+}: {
+  onSend: (body: string) => Promise<SendResult>;
+  placeholder: string;
+  autoFocus?: boolean;
+  tall?: boolean;
+}) {
+  const [value, setValue] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canSend = value.trim() !== "" && !pending;
+
+  async function submit() {
+    if (!canSend) return;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await onSend(value);
+      if (result.ok) {
+        setValue("");
+      } else {
+        setError(result.error);
+      }
+    } catch (unexpected) {
+      console.error("send failed", unexpected);
+      setError(fr("Ton message n'a pas pu être envoyé. Réessaie dans un instant."));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void submit();
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <InputGroup className="rounded-3xl border-glass-edge bg-glass-veil-light shadow-glass backdrop-blur-glass">
+        <InputGroupTextarea
+          aria-label={placeholder}
+          autoFocus={autoFocus}
+          placeholder={placeholder}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={onKeyDown}
+          rows={tall ? 2 : 1}
+          className={cn("max-h-48 px-5 pt-4 text-base md:text-sm", tall ? "min-h-20" : "min-h-12")}
+        />
+        <InputGroupAddon align="block-end" className="justify-end px-3 pb-3">
+          <InputGroupButton
+            size="icon-sm"
+            className="rounded-full bg-ink-accent text-on-accent hover:bg-ink-accent hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground"
+            disabled={!canSend}
+            onClick={() => void submit()}
+          >
+            <ArrowUpIcon />
+            <span className="sr-only">{fr("Envoyer")}</span>
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+      <p role="alert" aria-live="polite" className="min-h-5 px-5 text-meta text-destructive">
+        {error}
+      </p>
+    </div>
+  );
+}
+
+export function Disclaimer() {
+  return (
+    <p className="text-center text-meta text-muted-foreground">
+      {fr("L'erreur est humaine, vérifie les réponses")}
+    </p>
+  );
+}

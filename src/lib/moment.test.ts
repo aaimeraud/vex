@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { momentAt, momentScript } from "./moment";
+import { fr } from "./typography";
+import { GREETINGS, greetingAt, momentAt, momentScript } from "./moment";
 
 function at(hour: number, minute = 0) {
   return new Date(2026, 11, 4, hour, minute);
@@ -40,5 +41,23 @@ describe("momentScript", () => {
       );
       expect(html.dataset.moment).toBe(momentAt(at(hour)));
     }
+  });
+});
+
+describe("greetingAt", () => {
+  it("picks a greeting of the current moment, in French typography", () => {
+    const greeting = greetingAt(at(8), 0);
+    expect(GREETINGS.matin.map(fr)).toContain(greeting);
+  });
+
+  it("adds a nod to the weekday when it fits", () => {
+    // Friday 4 December 2026, evening: "Enfin vendredi !" joins the pool.
+    const friday = new Date(2026, 11, 4, 19, 0);
+    const pool = GREETINGS.soir.length + 1;
+    expect(greetingAt(friday, (pool - 1) / pool)).toBe(fr("Enfin vendredi !"));
+  });
+
+  it("is stable for a given draw", () => {
+    expect(greetingAt(at(14), 0.5)).toBe(greetingAt(at(14), 0.5));
   });
 });

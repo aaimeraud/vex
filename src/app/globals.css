@@ -286,3 +286,19 @@
     cursor: pointer;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Components
+ * ------------------------------------------------------------------------- */
+
+/* Phone: the conversation list is a full screen of its own that fades in
+   (the sheet's opacity transition), instead of a drawer sliding from the
+   left. Unlayered, so it wins over the sheet's utilities. */
+[data-slot="sidebar"][data-mobile="true"] {
+  width: 100%;
+  max-width: none;
+  border: 0;
+  translate: none;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
