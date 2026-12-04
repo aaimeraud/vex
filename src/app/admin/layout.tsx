@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const [inbox, names, hidden] = await Promise.all([
     supabase
       .from("conversations")
-      .select("id, title, owner_id, last_message_at, last_message_author_id, unread, messages(body)")
+      .select("id, title, owner_id, last_message_at, last_message_author_id, unread, archived_at, messages(body)")
       .order("last_message_at", { ascending: false })
       .order("created_at", { referencedTable: "messages", ascending: false })
       .limit(1, { referencedTable: "messages" }),
@@ -57,6 +57,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         lastMessageAuthorId: c.last_message_author_id,
         unread: c.unread === true,
         preview: previewOf(c.messages[0]?.body ?? ""),
+        archived: c.archived_at !== null,
         // Hidden only while answered: if the user wrote as it was being
         // hidden (the trigger ran first), it must still show « à répondre ».
         hidden:

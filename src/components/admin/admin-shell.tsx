@@ -37,7 +37,7 @@ export function AdminShell({
   return (
     <TypingProvider selfId={selfId} names={names} conversationIds={rows.map((row) => row.id)}>
       <div className="flex h-svh gap-panel overflow-hidden p-panel pt-[max(var(--spacing-panel),env(safe-area-inset-top))]">
-        <LiveRefresh />
+        <LiveRefresh home="/admin" />
         <GlassPanel
           className={cn(PANEL, "w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
         >

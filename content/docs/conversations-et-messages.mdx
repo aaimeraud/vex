@@ -11,13 +11,13 @@ Une **conversation** est ouverte par l’utilisatrice. Elle contient des **messa
 
 | Table | Colonnes | Règles |
 | -- | -- | -- |
-| `conversations` | `id`, `owner_id`, `title`, `created_at`, `last_message_at`, `last_message_author_id` | titre de 1 à 100 caractères, jamais « Nouvelle conversation » |
+| `conversations` | `id`, `owner_id`, `title`, `created_at`, `last_message_at`, `last_message_author_id`, `archived_at` | titre de 1 à 100 caractères, jamais « Nouvelle conversation » |
 | `messages` | `id`, `conversation_id`, `author_id`, `body`, `created_at`, `edited_at` | corps non vide après `trim`, 10 000 caractères au plus ; supprimés avec leur conversation (`on delete cascade`) |
 | `message_versions` | `id`, `message_id`, `body`, `replaced_at` | l’ancien corps d’un message modifié ; écrite par le trigger seulement ; supprimée avec son message |
 
 Le corps d’un message est du **Markdown brut**, jamais du HTML.
 
-Migrations : `supabase/migrations/20261204100000_create_conversations_and_messages.sql`, puis `20261204160000_create_message_versions.sql` pour la modification.
+Migrations : `supabase/migrations/20261204100000_create_conversations_and_messages.sql`, puis `20261204160000_create_message_versions.sql` pour la modification et `20261204170000_organize_conversations.sql` pour renommer, archiver et supprimer.
 
 ## Qui peut quoi
 
@@ -28,6 +28,8 @@ La **RLS** (Row Level Security, voir la [doc Supabase](https://supabase.com/docs
 | Lire la conversation de Camille | oui | oui | non (elle n’existe pas pour lui) |
 | Écrire dedans | oui | oui | non |
 | Ouvrir une conversation | oui | non | oui (la sienne) |
+| Renommer la conversation de Camille | oui | oui | non |
+| L’archiver, la désarchiver, la supprimer | oui | non | non |
 | Modifier son propre message | oui | oui | non |
 | Modifier le message de l’autre | non | non | non |
 | Lire les versions précédentes | oui | oui | non |
@@ -50,6 +52,24 @@ Camille et Léo modifient leurs propres messages, sans limite de délai ni de no
 Une modification n’est pas un nouveau message. Le trigger ne touche pas la conversation : ni l’ordre des listes (`last_message_at`), ni « à qui la main » (`last_message_author_id`), ni le « Lu » (qui compare des dates de création). Elle n’envoie aucune notification. Un message déjà « Lu » le reste après une modification : « modifié · heure » signale le changement, et elle ne masque ni ne démasque une conversation.
 
 Sous un message modifié, « modifié · 14:32 » ouvre ses versions précédentes, de la plus récente à la plus ancienne. Elles sont chargées à chaque ouverture par `messageVersions(messageId)` et rendues par le composant [Markdown](./rendu-markdown). Les deux participants les voient ; Sacha ne voit ni le message ni ses versions.
+
+## Le cycle de vie : renommer, archiver, supprimer
+
+**Renommer.** Camille et Léo renomment depuis l’en-tête de la conversation (le crayon à côté du titre). `renameConversation(id, title)` retire les espaces autour, puis vérifie la longueur (1 à 100 caractères) et refuse « Nouvelle conversation », comme la contrainte `check` de la table (`validateTitle`).
+
+**Archiver.** Camille range une conversation : `archiveConversation(id)` remplit `archived_at`. La conversation sort de sa liste principale et va dans la section « Archives », à part, toujours consultable. `unarchiveConversation(id)` la remet. Tout nouveau message, le sien ou une relance de Léo, la désarchive : le trigger d’insertion des messages remet `archived_at` à `null`. Une modification de message ne désarchive pas.
+
+Chez Léo, rien ne bouge de section : la ligne porte l’étiquette « archivée », et l’en-tête dit « archivée par Camille ». Seule Camille archive, donc le prénom est celui de la propriétaire.
+
+**Supprimer.** Camille supprime une conversation après une boîte de confirmation qui dit que c’est définitif. `deleteConversation(id)` efface la ligne, et tout part avec elle (`on delete cascade`) : messages, versions, lectures, masquage. Il n’y a pas de corbeille. Chez Léo, la conversation disparaît en direct, sans notification ; s’il l’avait ouverte, il revient à sa boîte de réception (`LiveRefresh`).
+
+Les droits se lisent dans la migration :
+
+- **Droits par colonne** : seuls `title` et `archived_at` se modifient.
+- **RLS** : une politique de modification par rôle (Camille sur les siennes, Léo sur toutes), et la suppression pour Camille sur les siennes.
+- **Un trigger de garde** : une politique ne peut pas comparer la valeur avant et après, donc `conversations_guard_archive` refuse à Léo de changer `archived_at`. Il ne juge que les écritures directes de l’API (`current_user = authenticated`) : le trigger des messages, qui désarchive après une relance de Léo, passe.
+
+Léo qui tente d’archiver ou de supprimer reçoit « Tu ne peux pas faire cette action. » : l’action vérifie son rôle d’abord. Pour Sacha, la RLS filtre la ligne : la modification ou la suppression ne touche rien, et l’action répond « Cette conversation n’existe pas. », pour ne pas révéler qu’elle existe.
 
 ## Jamais vide
 

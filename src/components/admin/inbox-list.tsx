@@ -29,6 +29,8 @@ export type InboxRow = {
   preview: string;
   /** Hidden by the responder: only in the « Masquées » list. */
   hidden: boolean;
+  /** Archived by the user: labelled, but stays in its section. */
+  archived: boolean;
 };
 
 /**
@@ -114,11 +116,8 @@ function Section({
                     {row.title}
                   </span>
                   {row.unread && <UnreadDot />}
-                  {hiddenRows && (
-                    <span className="shrink-0 rounded-full bg-muted px-1.5 text-meta text-muted-foreground">
-                      {fr("masquée")}
-                    </span>
-                  )}
+                  {hiddenRows && <RowLabel>{fr("masquée")}</RowLabel>}
+                  {row.archived && <RowLabel>{fr("archivée")}</RowLabel>}
                   {/* The device's time zone: shown once hydrated. */}
                   {now !== null && (
                     <span className="ml-auto shrink-0 text-meta text-muted-foreground tabular-nums">
@@ -147,5 +146,11 @@ function RowPreview({ row }: { row: InboxRow }) {
       {isResponder(row.lastMessageAuthorId, row.ownerId) && fr("Vous : ")}
       {row.preview}
     </span>
+  );
+}
+
+function RowLabel({ children }: { children: string }) {
+  return (
+    <span className="shrink-0 rounded-full bg-muted px-1.5 text-meta text-muted-foreground">{children}</span>
   );
 }

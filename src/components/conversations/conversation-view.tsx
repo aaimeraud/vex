@@ -7,6 +7,8 @@ import { sendMessage } from "@/lib/conversations/actions";
 import { fr } from "@/lib/typography";
 
 import { Composer, Disclaimer, type SendResult } from "./composer";
+import { ConversationActions } from "./conversation-actions";
+import { ConversationTitle } from "./conversation-title";
 import { ReadMarker } from "./read-marker";
 import { Thread, type ThreadMessage } from "./thread";
 import { TypingLine } from "./typing-line";
@@ -15,11 +17,14 @@ import { useTypingDraft } from "./typing-provider";
 export function ConversationView({
   conversationId,
   title,
+  archived,
   messages,
   readReceiptId,
 }: {
   conversationId: string;
   title: string;
+  /** In her archives: offers « Désarchiver » instead of « Archiver ». */
+  archived: boolean;
   messages: ThreadMessage[];
   readReceiptId: string | null;
 }) {
@@ -38,7 +43,9 @@ export function ConversationView({
     <>
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
         <SidebarTrigger />
-        <h1 className="truncate text-meta font-medium">{title}</h1>
+        {/* key: a field left open never follows to another conversation. */}
+        <ConversationTitle key={conversationId} conversationId={conversationId} title={title} />
+        <ConversationActions key={`actions-${conversationId}`} conversationId={conversationId} title={title} archived={archived} />
       </header>
       <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
       <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} copyReplies />
