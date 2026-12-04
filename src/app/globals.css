@@ -100,6 +100,18 @@
   --glass-highlight: oklch(1 0 0 / 20%);
   --glass-shadow: 0 20px 50px -20px oklch(0 0 0 / 50%);
 
+  /* The dithered bouquet: its veil in a conversation (60 %), the stronger
+     veil where text sits on it with no card (welcome screen on a phone), and
+     the text written over it. */
+  --bouquet-veil: color-mix(in oklch, var(--background) 60%, transparent);
+  --bouquet-veil-strong: oklch(0 0 0 / 35%);
+  --on-bouquet: oklch(1 0 0);
+  --on-bouquet-muted: oklch(1 0 0 / 90%);
+  --on-bouquet-shadow: 0 1px 14px oklch(0 0 0 / 35%);
+  /* The list's bunch fades out upwards (a mask: only its opacity counts). */
+  --bouquet-rise-mask: linear-gradient(to top, black 35%, transparent);
+  --bouquet-rise-height: 45%;
+
   /* Motion: durations and curves. */
   --duration-hover: 300ms;
   --duration-fade: 900ms;
@@ -107,6 +119,8 @@
   --duration-word-stagger: 28ms;
   --duration-dither-blink: 1.2s;
   --duration-typing-pulse: 1.6s;
+  /* One full sway of the bouquet's flowers. */
+  --duration-bouquet-sway: 12.6s;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -158,6 +172,8 @@
     --glass-veil: oklch(0 0 0 / 30%);
     --glass-veil-light: oklch(0.145 0 0 / 60%);
     --glass-edge: oklch(1 0 0 / 10%);
+
+    --bouquet-veil-strong: oklch(0 0 0 / 45%);
   }
 }
 
@@ -228,6 +244,13 @@
   --color-glass-veil: var(--glass-veil);
   --color-glass-veil-light: var(--glass-veil-light);
   --color-glass-edge: var(--glass-edge);
+  --color-bouquet-veil: var(--bouquet-veil);
+  --color-bouquet-veil-strong: var(--bouquet-veil-strong);
+  --color-on-bouquet: var(--on-bouquet);
+  --color-on-bouquet-muted: var(--on-bouquet-muted);
+
+  /* text-shadow-bouquet: keeps white text readable over the dots. */
+  --text-shadow-bouquet: var(--on-bouquet-shadow);
 
   /* rounded-sm … rounded-4xl, all derived from --radius. */
   --radius-sm: calc(var(--radius) * 0.6);
@@ -268,6 +291,8 @@
 
   /* ease-reveal: ease-in only, so things settle in softly. */
   --ease-reveal: cubic-bezier(0.42, 0, 1, 1);
+  /* ease-hover: quick start, soft landing, for hover and press feedback. */
+  --ease-hover: cubic-bezier(0.25, 0.1, 0.25, 1);
 }
 
 /* ---------------------------------------------------------------------------
@@ -293,6 +318,17 @@
   label[for] {
     cursor: pointer;
   }
+  /* Everything that reacts to the pointer changes smoothly. Utilities
+     (transition-*, duration-*) still win: this is the base layer. */
+  button,
+  [role="button"],
+  a[href],
+  summary,
+  select {
+    transition-property: color, background-color, border-color, opacity, box-shadow, translate, scale;
+    transition-duration: var(--duration-hover);
+    transition-timing-function: var(--ease-hover);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -309,6 +345,14 @@
   translate: none;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The list's bouquet (ListBouquet) rises from the bottom of the floating
+   sidebar: shadcn's inner panel must clip it and be its stacking context. */
+[data-slot="sidebar-inner"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
 }
 
 /* Markdown of a message (components/markdown/markdown.tsx). The bubble or

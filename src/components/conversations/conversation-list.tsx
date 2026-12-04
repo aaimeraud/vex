@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { ListBouquet } from "@/components/dither/bouquet";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -69,6 +70,7 @@ export function ConversationList({
 
   return (
     <Sidebar variant="floating" collapsible="offcanvas">
+      <ListBouquet />
       <SidebarHeader className="gap-5 px-4 pt-6 pb-2">
         <div className="flex items-center justify-between">
           <span className="px-1 font-serif text-greeting leading-none lowercase">vex</span>

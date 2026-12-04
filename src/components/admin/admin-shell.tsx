@@ -4,6 +4,7 @@ import { useSelectedLayoutSegment } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { ListBouquet } from "@/components/dither/bouquet";
 import { GlassPanel } from "@/components/glass-panel";
 import { LiveRefresh } from "@/components/live-refresh";
 import { fr } from "@/lib/typography";
@@ -41,6 +42,7 @@ export function AdminShell({
         <GlassPanel
           className={cn(PANEL, "w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
         >
+          <ListBouquet />
           <header className="flex items-center gap-2 px-5 pt-6 pb-3">
             <span className="font-serif text-greeting leading-none lowercase">vex</span>
             <span className="rounded-full bg-muted px-1.5 font-mono text-meta tracking-widest uppercase">
