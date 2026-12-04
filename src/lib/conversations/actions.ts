@@ -1,5 +1,6 @@
 "use server";
 
+import type { Role } from "@/lib/auth/role";
 import { currentParticipant } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
@@ -44,10 +45,30 @@ export async function createConversation(body: string): Promise<ActionResult> {
   return { ok: true, id: data };
 }
 
-/** Adds a message to a conversation the caller can see. */
+/** The user writes again in one of her conversations. */
 export async function sendMessage(conversationId: string, body: string): Promise<ActionResult> {
+  return addMessage("sendMessage", "user", conversationId, body);
+}
+
+/** The responder replies, or follows up on his own unanswered message. */
+export async function replyToConversation(
+  conversationId: string,
+  body: string,
+): Promise<ActionResult> {
+  return addMessage("replyToConversation", "responder", conversationId, body);
+}
+
+// RLS lets both roles write in the conversations they see: each action
+// checks its own role here, on the server.
+async function addMessage(
+  logLabel: string,
+  role: Role,
+  conversationId: string,
+  body: string,
+): Promise<ActionResult> {
   const participant = await currentParticipant();
   if (participant === null) return { ok: false, error: SESSION_EXPIRED };
+  if (participant.role !== role) return { ok: false, error: FORBIDDEN };
 
   if (!isUuid(conversationId)) return { ok: false, error: NOT_FOUND };
   const validation = validateMessageBody(body);
@@ -62,7 +83,7 @@ export async function sendMessage(conversationId: string, body: string): Promise
   if (error !== null) {
     // RLS hides other people's conversations: a refusal means "not found",
     // so nobody learns that the conversation exists.
-    return failure("sendMessage", error, NOT_FOUND);
+    return failure(logLabel, error, NOT_FOUND);
   }
   return { ok: true, id: data.id };
 }

@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(31);
 
 insert into auth.users (id, email, raw_app_meta_data, aud, role)
 values
@@ -173,6 +173,35 @@ select throws_ok(
   $$select public.create_conversation('Titre', 'Bonjour')$$,
   '42501', null,
   'the responder cannot open a conversation'
+);
+
+select throws_ok(
+  $$delete from public.conversations
+    where id = current_setting('test.conversation_id')::uuid$$,
+  '42501', null,
+  'the responder cannot delete a conversation'
+);
+
+select throws_ok(
+  $$delete from public.messages
+    where conversation_id = current_setting('test.conversation_id')::uuid$$,
+  '42501', null,
+  'the responder cannot delete messages'
+);
+
+-- Archiving and renaming will be updates: the responder has no update right.
+select throws_ok(
+  $$update public.conversations set title = 'Renommée'
+    where id = current_setting('test.conversation_id')::uuid$$,
+  '42501', null,
+  'the responder cannot rename or archive a conversation'
+);
+
+select throws_ok(
+  $$update public.messages set body = 'Réécrit'
+    where conversation_id = current_setting('test.conversation_id')::uuid$$,
+  '42501', null,
+  'the responder cannot edit messages'
 );
 
 select throws_ok(

@@ -10,7 +10,7 @@ import {
   type TestParticipant,
 } from "../../../test/participants";
 
-import { createConversation, sendMessage } from "./actions";
+import { createConversation, replyToConversation, sendMessage } from "./actions";
 
 const admin = createAdminClient();
 let camille: TestParticipant;
@@ -117,10 +117,13 @@ describe("sendMessage", () => {
     expect(conversation?.messages).toContainEqual({ body: "Et une deuxième", author_id: camille.id });
   });
 
-  it("lets the responder reply", async () => {
+  it("refuses the responder: he replies with replyToConversation", async () => {
     await signInAs(leo);
 
-    expect(await sendMessage(conversationId, "Voici la réponse")).toMatchObject({ ok: true });
+    expect(await sendMessage(conversationId, "Voici la réponse")).toEqual({
+      ok: false,
+      error: "Tu ne peux pas faire cette action.",
+    });
   });
 
   it("hides the conversation from another account", async () => {
@@ -147,6 +150,82 @@ describe("sendMessage", () => {
     expect(await sendMessage(conversationId, "\n")).toEqual({
       ok: false,
       error: "Ton message est vide.",
+    });
+  });
+});
+
+describe("replyToConversation", () => {
+  let conversationId: string;
+
+  beforeAll(async () => {
+    await signInAs(camille);
+    const result = await createConversation("Comment lire un fichier ?");
+    if (!result.ok) throw new Error(result.error);
+    conversationId = result.id;
+  });
+
+  async function lastAuthorOf(id: string) {
+    const { data } = await admin
+      .from("conversations")
+      .select("last_message_author_id")
+      .eq("id", id)
+      .single();
+    return data?.last_message_author_id;
+  }
+
+  it("adds the responder's reply, which answers the conversation", async () => {
+    await signInAs(leo);
+
+    const result = await replyToConversation(conversationId, "Avec std::fs.");
+
+    expect(result).toEqual({ ok: true, id: expect.any(String) });
+    const conversation = await conversationOf(conversationId);
+    expect(conversation?.messages).toContainEqual({ body: "Avec std::fs.", author_id: leo.id });
+    expect(await lastAuthorOf(conversationId)).toBe(leo.id);
+  });
+
+  it("lets the responder follow up on his own unanswered message", async () => {
+    await signInAs(leo);
+
+    expect(await replyToConversation(conversationId, "Tu as pu essayer ?")).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("refuses the user, even in her own conversation", async () => {
+    await signInAs(camille);
+
+    expect(await replyToConversation(conversationId, "Je me réponds")).toEqual({
+      ok: false,
+      error: "Tu ne peux pas faire cette action.",
+    });
+    const conversation = await conversationOf(conversationId);
+    expect(conversation?.messages.map((m) => m.body)).not.toContain("Je me réponds");
+  });
+
+  it("refuses a conversation that does not exist", async () => {
+    await signInAs(leo);
+
+    expect(
+      await replyToConversation("00000000-0000-4000-8000-000000000000", "Bonjour"),
+    ).toEqual({ ok: false, error: "Cette conversation n’existe pas." });
+  });
+
+  it("refuses an empty reply", async () => {
+    await signInAs(leo);
+
+    expect(await replyToConversation(conversationId, " ")).toEqual({
+      ok: false,
+      error: "Ton message est vide.",
+    });
+  });
+
+  it("asks to sign in again without a session", async () => {
+    signOutOfJar();
+
+    expect(await replyToConversation(conversationId, "Bonjour")).toEqual({
+      ok: false,
+      error: "Ta session a expiré. Reconnecte-toi.",
     });
   });
 });
