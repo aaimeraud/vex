@@ -44,6 +44,28 @@ Léo répond avec la Server Action `replyToConversation(conversationId, body)`. 
 
 Un **follow-up** (une relance), c’est un nouveau message de Léo alors que son dernier message est resté sans réponse. Rien ne l’interdit : la zone de saisie affiche alors « Relancer Camille » au lieu de « Répondre à Camille ». Le prénom vient du profil de l’utilisatrice, jamais du code.
 
+## Masquer une conversation
+
+Léo masque une conversation **répondue** pour alléger sa liste : le bouton « Masquer » est dans l’en-tête de la conversation. Un bouton « Masquées », avec leur nombre, remplace alors la liste par les conversations masquées. Chacune porte l’étiquette « masquée » et un bouton « Afficher ».
+
+| Situation | Ce qui se passe |
+| -- | -- |
+| Léo masque une conversation répondue | elle quitte « Répondues » et rejoint « Masquées » |
+| Léo veut masquer une conversation à répondre | refusé : « Cette conversation attend ta réponse : elle ne peut pas être masquée. » |
+| Camille écrit dans une conversation masquée | elle réapparaît dans « À répondre », en direct |
+| Léo relance une conversation masquée | elle reste masquée |
+| Léo clique « Afficher » | elle revient dans sa section |
+
+**Pourquoi une table à part.** Une colonne `hidden` sur `conversations` serait visible par Camille, qui lit toutes les colonnes de ses conversations : elle pourrait apprendre qu’une conversation est masquée. `hidden_conversations` (`conversation_id`, `hidden_at`) a sa propre RLS, réservée au répondant : Camille ne peut ni la lire, ni compter ses lignes, ni y écrire. La ligne disparaît avec sa conversation (`on delete cascade`).
+
+Le reste :
+
+- **Écrire** : les Server Actions `hideConversation` et `showConversation` vérifient le rôle ; `hideConversation` vérifie aussi que la conversation est répondue. La RLS fait de même : seul le répondant insère (et seulement une conversation répondue) ou supprime. Une ligne ne se modifie jamais.
+- **Une course** : si Camille écrit pendant que Léo masque, la ligne peut être créée juste après le démasquage. La liste ne traite donc une conversation comme masquée que si elle est répondue : une conversation à répondre reste toujours visible.
+- **Démasquer** : le trigger d’insertion des messages (`private.on_message_inserted`) supprime le masquage quand l’auteur est l’utilisatrice. Il tourne en `security definer`, car Camille n’a aucun droit sur la table.
+
+Migration : `supabase/migrations/20261204150000_create_hidden_conversations.sql`. Tests : `supabase/tests/database/hidden.test.sql` et `actions.int.test.ts`.
+
 ## Mise en page
 
 - **Desktop** : deux panneaux, la liste à gauche et la conversation à droite.
