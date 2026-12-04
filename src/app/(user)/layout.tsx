@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { UserShell } from "@/components/conversations/user-shell";
 import { currentParticipant } from "@/lib/auth/session";
+import { participantNames } from "@/lib/conversations/names";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 
@@ -14,12 +15,13 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
   if (participant.role === "responder") redirect("/admin");
 
   const supabase = await createClient();
-  const [conversations, profile] = await Promise.all([
+  const [conversations, names] = await Promise.all([
     supabase
       .from("conversations")
       .select("id, title, last_message_at, unread")
       .order("last_message_at", { ascending: false }),
-    supabase.from("profiles").select("display_name").eq("id", participant.id).maybeSingle(),
+    // Her own name for the footer, the responder's for "Léo écrit…".
+    participantNames(),
   ]);
   if (conversations.error !== null) {
     // Shown by the nearest error boundary; the cause stays in the logs.
@@ -27,8 +29,6 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
     throw new Error(fr("Impossible de charger les conversations."));
   }
 
-  // The name only decorates the footer: the view still works without it.
-  if (profile.error !== null) console.error("loading profile failed", profile.error.message);
 
   return (
     <UserShell
@@ -39,7 +39,9 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
         // A computed field: null only for a row PostgREST could not compute.
         unread: c.unread === true,
       }))}
-      displayName={profile.data?.display_name ?? ""}
+      displayName={names[participant.id] ?? ""}
+      selfId={participant.id}
+      names={names}
     >
       {children}
     </UserShell>

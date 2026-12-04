@@ -11,8 +11,8 @@ import {
 } from "./events";
 import { keepSubscribed } from "./keep-subscribed";
 
-// The only place that subscribes to Realtime: messages, conversations and
-// read rows. RLS decides which rows reach the participant. keepSubscribed() rejoins after a failure; a device back
+// The only place that subscribes to Postgres Changes: messages,
+// conversations and read rows (typing goes through typing-channels.ts). RLS decides which rows reach the participant. keepSubscribed() rejoins after a failure; a device back
 // online or a tab back in the foreground wakes it, and `onResync` then asks
 // the view to reload what may have been missed.
 

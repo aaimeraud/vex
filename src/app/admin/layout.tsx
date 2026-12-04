@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AdminShell } from "@/components/admin/admin-shell";
 import { currentParticipant } from "@/lib/auth/session";
+import { participantNames } from "@/lib/conversations/names";
 import { previewOf } from "@/lib/conversations/preview";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
@@ -21,20 +22,26 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // RLS lets the responder read every conversation. Only the last message of
   // each one is needed, for the preview.
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("conversations")
-    .select("id, title, owner_id, last_message_at, last_message_author_id, unread, messages(body)")
-    .order("last_message_at", { ascending: false })
-    .order("created_at", { referencedTable: "messages", ascending: false })
-    .limit(1, { referencedTable: "messages" });
-  if (error !== null) {
-    console.error("loading the inbox failed", error.message);
+  const [inbox, names] = await Promise.all([
+    supabase
+      .from("conversations")
+      .select("id, title, owner_id, last_message_at, last_message_author_id, unread, messages(body)")
+      .order("last_message_at", { ascending: false })
+      .order("created_at", { referencedTable: "messages", ascending: false })
+      .limit(1, { referencedTable: "messages" }),
+    // For "Camille écrit…" in the list and the thread.
+    participantNames(),
+  ]);
+  if (inbox.error !== null) {
+    console.error("loading the inbox failed", inbox.error.message);
     throw new Error(fr("Impossible de charger les conversations."));
   }
 
   return (
     <AdminShell
-      rows={data.map((c) => ({
+      selfId={participant.id}
+      names={names}
+      rows={inbox.data.map((c) => ({
         id: c.id,
         title: c.title,
         ownerId: c.owner_id,

@@ -23,8 +23,11 @@ export function Composer({
   placeholder,
   autoFocus = false,
   tall = false,
+  onDraftChange,
 }: {
   onSend: (body: string) => Promise<SendResult>;
+  /** Told of every change of the draft, "" as soon as it is sent. */
+  onDraftChange?: (draft: string) => void;
   placeholder: string;
   autoFocus?: boolean;
   tall?: boolean;
@@ -38,6 +41,8 @@ export function Composer({
     if (!canSend) return;
     setPending(true);
     setError(null);
+    // The other sees the message arrive: the typing signal stops with it.
+    onDraftChange?.("");
     try {
       const result = await onSend(value);
       if (result.ok) {
@@ -68,7 +73,10 @@ export function Composer({
           autoFocus={autoFocus}
           placeholder={placeholder}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            onDraftChange?.(event.target.value);
+          }}
           onKeyDown={onKeyDown}
           rows={tall ? 2 : 1}
           className={cn("max-h-48 px-5 pt-4 text-base md:text-sm", tall ? "min-h-20" : "min-h-12")}

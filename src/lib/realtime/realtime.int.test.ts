@@ -9,6 +9,8 @@ import {
   type TestParticipant,
 } from "../../../test/participants";
 
+import { typingTopic } from "./typing";
+
 // Postgres Changes as the browsers receive them: each participant listens
 // with their own session, and RLS decides which rows reach them.
 
@@ -66,6 +68,21 @@ async function listen(client: SupabaseClient<Database>) {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 2_000));
 
+/** Joins a conversation's private typing channel; says whether Realtime let it in. */
+function joinTyping(client: SupabaseClient<Database>, conversationId: string) {
+  const received: unknown[] = [];
+  const channel = client
+    .channel(typingTopic(conversationId), { config: { private: true } })
+    .on("broadcast", { event: "typing" }, ({ payload }) => received.push(payload));
+  const joined = new Promise<boolean>((resolve) => {
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") resolve(true);
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") resolve(false);
+    });
+  });
+  return { channel, received, joined };
+}
+
 beforeAll(async () => {
   camille = await createTestParticipant("user", "Camille");
   sacha = await createTestParticipant("user", "Sacha");
@@ -117,5 +134,47 @@ describe("Realtime Postgres Changes", () => {
 
     expect(toCamille).toContain(`read ${created.data}`);
     expect(toSacha).not.toContain(`read ${created.data}`);
+  });
+
+  it("lets only the participants join a typing channel, and carries the signal", async () => {
+    const asCamille = await signedInClient(camille);
+    const created = await asCamille.rpc("create_conversation", {
+      title: `Frappe ${crypto.randomUUID()}`,
+      body: "Une question",
+    });
+    expect(created.error).toBeNull();
+    const conversationId = created.data ?? "";
+
+    const fromCamille = joinTyping(asCamille, conversationId);
+    const toLeo = joinTyping(await signedInClient(leo), conversationId);
+    const toSacha = joinTyping(await signedInClient(sacha), conversationId);
+    expect(await fromCamille.joined).toBe(true);
+    expect(await toLeo.joined).toBe(true);
+    expect(await toSacha.joined).toBe(false);
+
+    const signal = { participantId: camille.id, typing: true };
+    const sent = await fromCamille.channel.send({ type: "broadcast", event: "typing", payload: signal });
+    expect(sent).toBe("ok");
+    await settle();
+
+    expect(toLeo.received).toEqual([signal]);
+    expect(toSacha.received).toEqual([]);
+  });
+
+  it("refuses a typing channel to a visitor without a session", async () => {
+    const anonymous = createClient<Database>(
+      process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "",
+      { auth: { persistSession: false } },
+    );
+    clients.push(anonymous);
+    const asCamille = await signedInClient(camille);
+    const created = await asCamille.rpc("create_conversation", {
+      title: `Anonyme ${crypto.randomUUID()}`,
+      body: "Une question",
+    });
+    expect(created.error).toBeNull();
+
+    expect(await joinTyping(anonymous, created.data ?? "").joined).toBe(false);
   });
 });

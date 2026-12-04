@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Composer, type SendResult } from "@/components/conversations/composer";
 import { ReadMarker } from "@/components/conversations/read-marker";
 import { Thread, type ThreadMessage } from "@/components/conversations/thread";
+import { TypingLine } from "@/components/conversations/typing-line";
+import { useTypingDraft } from "@/components/conversations/typing-provider";
 import { replyToConversation } from "@/lib/conversations/actions";
 import type { Turn } from "@/lib/conversations/inbox";
 import { fr } from "@/lib/typography";
@@ -33,6 +35,7 @@ export function ReplyView({
   readReceiptId: string | null;
 }) {
   const router = useRouter();
+  const onDraftChange = useTypingDraft(conversationId);
 
   async function send(body: string): Promise<SendResult> {
     const result = await replyToConversation(conversationId, body);
@@ -63,9 +66,11 @@ export function ReplyView({
       </header>
       <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
       <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} />
+      <TypingLine conversationId={conversationId} />
       <div className="mx-auto w-full max-w-2xl px-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] md:px-6">
         <Composer
           onSend={send}
+          onDraftChange={onDraftChange}
           placeholder={placeholderFor(followUp, ownerName)}
         />
       </div>

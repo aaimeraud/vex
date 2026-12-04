@@ -99,6 +99,7 @@
   --duration-word: 520ms;
   --duration-word-stagger: 28ms;
   --duration-dither-blink: 1.2s;
+  --duration-typing-pulse: 1.6s;
 }
 
 @media (prefers-color-scheme: dark) {

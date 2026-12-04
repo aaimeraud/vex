@@ -8,6 +8,8 @@ import { inboxSections, isResponder } from "@/lib/conversations/inbox";
 import { listLabel } from "@/lib/dates";
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
+import { TypingIndicator } from "@/components/conversations/typing-line";
+import { useTyper } from "@/components/conversations/typing-provider";
 import { UnreadDot } from "@/components/conversations/unread-dot";
 
 export type InboxRow = {
@@ -82,15 +84,24 @@ function Section({
                     </span>
                   )}
                 </span>
-                <span className="truncate text-meta text-muted-foreground">
-                  {isResponder(row.lastMessageAuthorId, row.ownerId) && fr("Vous : ")}
-                  {row.preview}
-                </span>
+                <RowPreview row={row} />
               </Link>
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+/** The last message, or "Camille écrit…" while she types. */
+function RowPreview({ row }: { row: InboxRow }) {
+  const typer = useTyper(row.id);
+  if (typer !== null) return <TypingIndicator name={typer} className="text-meta text-ink-accent" />;
+  return (
+    <span className="truncate text-meta text-muted-foreground">
+      {isResponder(row.lastMessageAuthorId, row.ownerId) && fr("Vous : ")}
+      {row.preview}
+    </span>
   );
 }
