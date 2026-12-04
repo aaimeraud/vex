@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 import { Marker, MarkerContent } from "@/components/ui/marker";
 import { Message, MessageContent, MessageHeader } from "@/components/ui/message";
@@ -14,6 +14,8 @@ import {
 } from "@/components/ui/message-scroller";
 import { useDeviceNow } from "@/hooks/use-device-now";
 import { daySeparator, messageTime, sameDay } from "@/lib/dates";
+
+import { RevealText } from "./reveal-text";
 
 export type ThreadMessage = {
   id: string;
@@ -32,6 +34,9 @@ export type ThreadMessage = {
  */
 export function Thread({ messages }: { messages: ThreadMessage[] }) {
   const now = useDeviceNow();
+  // The messages already there when the conversation opened: only the ones
+  // that arrive afterwards are revealed. Remounting with a new key resets it.
+  const [initial] = useState(() => new Set(messages.map((message) => message.id)));
 
   return (
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
@@ -56,7 +61,7 @@ export function Thread({ messages }: { messages: ThreadMessage[] }) {
                       then appears below without pushing them out of view. */}
                   <MessageScrollerItem messageId={message.id} scrollAnchor={message.mine}>
                     {message.mine ? <OwnMessage message={message} now={now} /> : (
-                      <OtherMessage message={message} now={now} />
+                      <OtherMessage message={message} now={now} reveal={!initial.has(message.id)} />
                     )}
                   </MessageScrollerItem>
                 </Fragment>
@@ -88,7 +93,15 @@ function OwnMessage({ message, now }: { message: ThreadMessage; now: Date | null
   );
 }
 
-function OtherMessage({ message, now }: { message: ThreadMessage; now: Date | null }) {
+function OtherMessage({
+  message,
+  now,
+  reveal,
+}: {
+  message: ThreadMessage;
+  now: Date | null;
+  reveal: boolean;
+}) {
   return (
     <Message>
       <MessageContent className="gap-3">
@@ -100,7 +113,9 @@ function OtherMessage({ message, now }: { message: ThreadMessage; now: Date | nu
             </time>
           )}
         </MessageHeader>
-        <p className="leading-7 whitespace-pre-wrap">{message.body}</p>
+        <p className="leading-7 whitespace-pre-wrap">
+          {reveal ? <RevealText text={message.body} /> : message.body}
+        </p>
       </MessageContent>
     </Message>
   );
