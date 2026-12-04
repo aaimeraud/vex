@@ -1,0 +1,78 @@
+"use client";
+
+import { ChevronLeftIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+import { Button } from "@/components/ui/button";
+import { Composer, type SendResult } from "@/components/conversations/composer";
+import { Thread, type ThreadMessage } from "@/components/conversations/thread";
+import { replyToConversation } from "@/lib/conversations/actions";
+import type { Turn } from "@/lib/conversations/inbox";
+import { fr } from "@/lib/typography";
+
+/** One conversation, seen by the responder. */
+export function ReplyView({
+  conversationId,
+  title,
+  turn,
+  followUp,
+  ownerName,
+  messages,
+}: {
+  conversationId: string;
+  title: string;
+  turn: Turn;
+  /** The responder wrote the last message: writing again is a follow-up. */
+  followUp: boolean;
+  /** The display name from the owner's profile, never written in the code. */
+  ownerName: string;
+  messages: ThreadMessage[];
+}) {
+  const router = useRouter();
+
+  async function send(body: string): Promise<SendResult> {
+    const result = await replyToConversation(conversationId, body);
+    // Re-reads the thread and the list: the conversation changes section.
+    if (result.ok) router.refresh();
+    return result;
+  }
+
+  return (
+    <>
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 md:px-4">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="md:hidden"
+          render={<Link href="/admin" />}
+          nativeButton={false}
+        >
+          <ChevronLeftIcon />
+          <span className="sr-only">{fr("Retour à la liste")}</span>
+        </Button>
+        <div className="flex min-w-0 flex-col">
+          <h1 className="truncate text-meta font-medium">{title}</h1>
+          <span className="text-meta text-muted-foreground">
+            {turn === "to-answer" ? fr("À répondre") : fr("Répondue")}
+          </span>
+        </div>
+      </header>
+      <Thread key={conversationId} messages={messages} />
+      <div className="mx-auto w-full max-w-2xl px-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] md:px-6">
+        <Composer
+          onSend={send}
+          placeholder={placeholderFor(followUp, ownerName)}
+        />
+      </div>
+    </>
+  );
+}
+
+// fr() is for the interface's own text, never for a participant's name.
+function placeholderFor(followUp: boolean, ownerName: string): string {
+  const verb = followUp ? fr("Relancer") : fr("Répondre à");
+  // Without a name (profile not loaded), a plain "Répondre" or "Relancer".
+  if (ownerName === "") return followUp ? verb : fr("Répondre");
+  return `${verb} ${ownerName}`;
+}
