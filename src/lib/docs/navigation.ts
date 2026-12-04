@@ -21,6 +21,7 @@ export const DOCS_NAV: readonly NavSection[] = [
       { slug: "architecture", title: "Architecture d’ensemble" },
       { slug: "temps-reel", title: "Temps réel" },
       { slug: "rendu-markdown", title: "Rendu Markdown" },
+      { slug: "deploiement", title: "Déploiement" },
     ],
   },
   {
