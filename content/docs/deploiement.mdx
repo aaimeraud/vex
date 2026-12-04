@@ -1,0 +1,81 @@
+export const metadata = {
+  title: "Déploiement",
+  description: "Mettre Vex en production, faire évoluer la base sans coupure et revenir en arrière.",
+};
+
+# Déploiement
+
+Vex tourne sur [Vercel](https://vercel.com/docs) (l’app Next.js) et sur [Supabase](https://supabase.com/docs) (la base, l’auth, le temps réel et le stockage). Chaque merge sur `main` déploie automatiquement. Aucune autre branche ne déploie.
+
+## Ce que le dépôt configure
+
+`vercel.json` à la racine :
+
+| Clé | Rôle |
+| -- | -- |
+| `regions: ["dub1"]` | les fonctions tournent à Dublin, près de la région du projet Supabase |
+| `git.deploymentEnabled` | `"*": false` puis `"main": true` : seule `main` déploie, il n’y a pas de previews |
+| `crons` | un appel par jour à `/api/cron/keep-alive` |
+
+Le cron existe parce qu’un projet Supabase gratuit se met en pause après une semaine sans activité. La route (`src/app/api/cron/keep-alive/route.ts`) vérifie l’en-tête `Authorization: Bearer <CRON_SECRET>` que Vercel envoie, puis fait une seule petite lecture (un comptage, sans aucune ligne). Sans le bon secret, elle répond 401. Le proxy ne tourne pas sur `/api/cron/` : sans cela, un appel sans session serait renvoyé vers `/login`. Voir la [doc des cron jobs de Vercel](https://vercel.com/docs/cron-jobs/manage-cron-jobs).
+
+## Les variables d’environnement
+
+Les valeurs ne sont jamais écrites dans le dépôt. En production, elles sont posées dans Vercel (Settings → Environment Variables → « Production »). En local, elles sont dans `.env.local`, ignoré par git. `.env.example` liste les noms.
+
+| Variable | Où elle sert | Secrète ? |
+| -- | -- | -- |
+| `NEXT_PUBLIC_SUPABASE_URL` | navigateur et serveur : l’adresse du projet Supabase | non |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | navigateur et serveur : la clé publique, limitée par la RLS | non |
+| `SUPABASE_SERVICE_ROLE_KEY` | serveur seulement : contourne la RLS (script admin, cron, envoi des notifications) | **oui** |
+| `CRON_SECRET` | serveur seulement : prouve que l’appel du cron vient de Vercel | **oui** |
+
+Une variable préfixée par `NEXT_PUBLIC_` est copiée dans le code envoyé au navigateur : elle ne doit jamais contenir de secret.
+
+## Faire évoluer la base sans coupure
+
+Une migration (`supabase/migrations/*.sql`) s’applique **avant** le merge du code qui en a besoin. Pendant quelques minutes, l’ancien code tourne donc sur la nouvelle base. D’où la règle : une migration est toujours compatible avec le code en ligne.
+
+- Ajouter une table, une colonne qui accepte `null` ou une fonction : sans risque.
+- Renommer ou supprimer une colonne : en deux temps. D’abord le code cesse de l’utiliser (un déploiement), ensuite la migration la retire.
+- Ne jamais modifier une migration déjà appliquée : en écrire une nouvelle.
+
+Pour appliquer les migrations au projet de production :
+
+```bash
+supabase link --project-ref <référence du projet>
+supabase db push
+```
+
+`supabase db push` n’applique que les migrations absentes de la base. La référence du projet se lit dans le dashboard Supabase, et n’est pas écrite ici.
+
+## Revenir en arrière
+
+Si un déploiement casse l’app, [Instant Rollback](https://vercel.com/docs/instant-rollback) remet le déploiement précédent en ligne en quelques secondes (Deployments → le déploiement sain → « Instant Rollback »). Le code revient en arrière, la base non : c’est une raison de plus pour garder les migrations compatibles avec le code précédent.
+
+## Créer les comptes réels
+
+Il n’y a pas d’inscription. Le script admin crée chaque compte avec un mot de passe aléatoire, affiché une seule fois. On le lance depuis un poste de confiance, avec les variables de **production** dans l’environnement du terminal (et non dans `.env.local`) :
+
+```bash
+pnpm admin create --role responder --email <e-mail> --name <prénom affiché>
+pnpm admin create --role user --email <e-mail> --name <prénom affiché>
+```
+
+Attention : `pnpm admin` lit aussi `.env.local`, sans écraser une variable déjà posée dans le terminal. Si une variable de production manque dans le terminal, le script prend en silence la valeur locale. Vérifie les trois variables Supabase avant de lancer la commande.
+
+Le mot de passe se transmet par un canal sûr, puis la personne le change dans ses réglages.
+
+## Première mise en production
+
+Ces étapes se font dans les dashboards, à la main, une seule fois.
+
+1. **Vercel** : importer le dépôt GitHub, vérifier que le framework détecté est Next.js, poser les quatre variables en « Production ».
+2. **Domaine** : ajouter `vex.<domaine>` dans Vercel (Settings → Domains), puis créer chez le registrar l’enregistrement `CNAME` qu’il indique. HTTPS s’active tout seul une fois le DNS propagé.
+3. **Supabase** :
+   - appliquer les migrations (voir plus haut) ;
+   - Authentication → Sign In / Providers : désactiver les inscriptions (« Allow new users to sign up ») ;
+   - Authentication → Policies : mots de passe d’au moins 12 caractères ;
+   - garder les limites de débit par IP par défaut.
+4. **Comptes** : créer les deux comptes avec le script admin.
+5. **Vérifier** : ouvrir le site en HTTPS, se connecter avec chaque compte, puis dans Vercel → Cron Jobs, lancer le cron une fois et vérifier qu’il répond 200.
