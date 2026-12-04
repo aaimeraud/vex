@@ -30,6 +30,7 @@ export const DOCS_NAV: readonly NavSection[] = [
       { slug: "conversations-et-messages", title: "Conversations et messages" },
       { slug: "vue-admin", title: "Vue admin" },
       { slug: "memoire", title: "Mémoire" },
+      { slug: "profil-et-reglages", title: "Profil et réglages" },
     ],
   },
   {
