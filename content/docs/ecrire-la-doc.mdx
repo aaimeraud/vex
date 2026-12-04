@@ -1,0 +1,38 @@
+export const metadata = {
+  title: "Écrire la doc",
+  description: "Ajouter une page au site /docs, la ranger et la rendre trouvable.",
+};
+
+# Écrire la doc
+
+La doc de Vex est servie à `/docs`, sans compte. Chaque page est un fichier [MDX](https://mdxjs.com/) : du Markdown dans lequel on peut aussi écrire du JSX. Next.js les compile avec [`@next/mdx`](https://nextjs.org/docs/app/guides/mdx), et le plugin [`remark-gfm`](https://github.com/remarkjs/remark-gfm) ajoute les tableaux et les listes de tâches.
+
+## Ajouter une page
+
+1. Crée `content/docs/<slug>.mdx`. Le slug devient l’adresse : `content/docs/securite.mdx` est servi à `/docs/securite`.
+2. Commence le fichier par ses métadonnées, puis par un titre de niveau 1 :
+
+   ```mdx
+   export const metadata = {
+     title: "Sécurité",
+     description: "Les protections de Vex et pourquoi elles existent.",
+   };
+
+   # Sécurité
+   ```
+
+3. Ajoute une entrée dans `src/lib/docs/navigation.ts`, dans la bonne section : `{ slug: "securite", title: "Sécurité" }`. L’ordre des entrées est l’ordre de lecture, qui donne aussi les liens « Précédent » et « Suivant » en bas de chaque page.
+
+C’est tout. Un test (`navigation.test.ts`) vérifie que chaque entrée pointe vers un fichier qui existe.
+
+## Ce que la page reçoit toute seule
+
+- **Les ancres** : chaque intertitre `##` ou `###` reçoit un identifiant tiré de son texte (« Encres de la journée » → `#encres-de-la-journee`) et un lien `#` au survol.
+- **La recherche** : le titre de la page et ses intertitres entrent dans l’index au build. Un intertitre clair est donc aussi un bon point d’entrée pour la recherche.
+- **La coloration du code** : un bloc de code avec sa langue (` ```ts `, ` ```bash `…) est coloré avec le même composant que les messages.
+
+## Règles d’écriture
+
+- Exemples sans données réelles : pas de secret, pas d’identifiant de projet, pas d’adresse e-mail réelle. Les prénoms d’exemple sont Camille, Léo et Sacha.
+- Une phrase courte vaut mieux qu’une longue. Chaque terme technique est défini la première fois, avec un lien vers sa documentation officielle.
+- Les valeurs de style viennent des tokens, ici comme dans l’app : voir [Design system](/docs/design-system).
