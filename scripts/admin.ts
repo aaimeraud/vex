@@ -1,31 +1,40 @@
 // Admin script: creates the accounts and resets passwords. The service_role
 // key is read from the environment only: in local, `pnpm admin` loads it
-// from .env.local, which git ignores; it is never written in the code.
-// Run with `pnpm admin <command>`; see content/docs/demarrage-local.mdx.
+// from .env.local, which git ignores; it is never written in the code. Run with `pnpm admin <command>`; see content/docs/demarrage-local.mdx.
 import { parseArgs } from "node:util";
 
 import {
   createAccount,
   generatePassword,
   resetPassword,
+  type NewAccount,
 } from "../src/lib/admin/accounts.ts";
 import type { Role } from "../src/lib/auth/role.ts";
 import { createAdminClient } from "../src/lib/supabase/admin.ts";
 
 const USAGE = `Usage:
   pnpm admin create-local
-      Local only: creates the two fictitious accounts, with random
-      passwords printed once.
+      Local only: creates the two fictitious accounts (see the docs).
   pnpm admin create --role <responder|user> --email <e-mail> --name <display name>
       Creates an account with a random password, printed once.
   pnpm admin reset-password --email <e-mail>
       Sets a new random password, printed once.`;
 
-// Fictitious local accounts. No password here: each run generates new ones,
-// so no credential ever lives in the repo, even a local one.
-const LOCAL_ACCOUNTS: { email: string; displayName: string; role: Role }[] = [
-  { email: "repondant@vex.local", displayName: "Daniel", role: "responder" },
-  { email: "utilisatrice@vex.local", displayName: "Massilva", role: "user" },
+// Fictitious local accounts. Fixed passwords are fine: `create-local`
+// refuses to run against anything but the local Supabase.
+const LOCAL_ACCOUNTS: NewAccount[] = [
+  {
+    email: "repondant@vex.local",
+    password: "vex-local-repondant",
+    displayName: "Daniel",
+    role: "responder",
+  },
+  {
+    email: "utilisatrice@vex.local",
+    password: "vex-local-utilisatrice",
+    displayName: "Massilva",
+    role: "user",
+  },
 ];
 
 async function main(): Promise<void> {
@@ -43,10 +52,8 @@ async function main(): Promise<void> {
     case "create-local": {
       assertLocal();
       for (const account of LOCAL_ACCOUNTS) {
-        const password = generatePassword();
-        await createAccount(admin, { ...account, password });
+        await createAccount(admin, account);
         console.log(`Created ${account.email} (${account.displayName}, ${account.role}).`);
-        console.log(`  Password, shown once: ${password}`);
       }
       return;
     }
