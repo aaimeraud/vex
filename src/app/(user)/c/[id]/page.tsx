@@ -18,7 +18,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
 
   const supabase = await createClient();
   const [conversation, messages, profiles, reads] = await Promise.all([
-    supabase.from("conversations").select("id, title").eq("id", id).maybeSingle(),
+    supabase.from("conversations").select("id, title, archived_at").eq("id", id).maybeSingle(),
     supabase
       .from("messages")
       .select("id, body, author_id, created_at, edited_at")
@@ -60,6 +60,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
     <ConversationView
       conversationId={conversation.data.id}
       title={conversation.data.title}
+      archived={conversation.data.archived_at !== null}
       messages={thread}
       readReceiptId={readReceiptFor(thread, reads.data?.last_read_at ?? null)}
     />

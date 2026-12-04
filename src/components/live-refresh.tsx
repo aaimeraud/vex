@@ -1,8 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
 
+import type { ChangeEvent } from "@/lib/realtime/events";
 import { subscribeToChanges } from "@/lib/realtime/live-changes";
 
 // Events that arrive together cause one reload.
@@ -13,8 +14,15 @@ const COALESCE_MS = 150;
  * may see, or a resync after a disconnection, reloads them. The server stays
  * the single source of truth, under RLS.
  */
-export function LiveRefresh() {
+export function LiveRefresh({ home }: { home: string }) {
   const router = useRouter();
+  // The conversation on screen, read inside the subscription without
+  // resubscribing at each navigation.
+  const { id } = useParams<{ id?: string }>();
+  const openId = useRef(id);
+  useEffect(() => {
+    openId.current = id;
+  }, [id]);
 
   useEffect(() => {
     let pending: ReturnType<typeof setTimeout> | null = null;
@@ -25,12 +33,20 @@ export function LiveRefresh() {
         router.refresh();
       }, COALESCE_MS);
     };
-    const unsubscribe = subscribeToChanges({ onEvent: refresh, onResync: refresh });
+    const onEvent = (event: ChangeEvent) => {
+      // The other participant deleted the conversation on screen: its page
+      // is gone, so back to the list rather than a "not found".
+      if (event.kind === "conversation-deleted" && event.id === openId.current) {
+        router.replace(home);
+      }
+      refresh();
+    };
+    const unsubscribe = subscribeToChanges({ onEvent, onResync: refresh });
     return () => {
       if (pending !== null) clearTimeout(pending);
       unsubscribe();
     };
-  }, [router]);
+  }, [router, home]);
 
   return null;
 }

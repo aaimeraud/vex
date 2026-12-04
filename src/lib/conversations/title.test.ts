@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { TITLE_FALLBACK, titleFromMessage } from "./title";
+import { TITLE_FALLBACK, titleFromMessage, validateTitle } from "./title";
 
 describe("titleFromMessage", () => {
   it("takes the first line of the message", () => {
@@ -52,5 +52,25 @@ describe("titleFromMessage", () => {
 
   it("falls back when no line has text left", () => {
     expect(titleFromMessage("***\n---")).toBe(TITLE_FALLBACK);
+  });
+});
+
+describe("validateTitle", () => {
+  it("keeps a title, trimmed", () => {
+    expect(validateTitle("  Budget vélo  ")).toEqual({ ok: true, title: "Budget vélo" });
+  });
+
+  it("refuses an empty title", () => {
+    expect(validateTitle("   ")).toMatchObject({ ok: false });
+  });
+
+  it("accepts 100 characters, refuses 101, counting emoji as one", () => {
+    expect(validateTitle("é".repeat(100))).toMatchObject({ ok: true });
+    expect(validateTitle("a".repeat(101))).toMatchObject({ ok: false });
+    expect(validateTitle("🚲".repeat(100))).toMatchObject({ ok: true });
+  });
+
+  it("refuses the name of the empty screen, whatever its case", () => {
+    expect(validateTitle("Nouvelle   CONVERSATION")).toMatchObject({ ok: false });
   });
 });

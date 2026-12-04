@@ -26,7 +26,7 @@ export function UserShell({
   return (
     <TypingProvider selfId={selfId} names={names} conversationIds={conversations.map((c) => c.id)}>
       <SidebarProvider className="h-svh overflow-hidden">
-        <LiveRefresh />
+        <LiveRefresh home="/" />
         <ConversationList conversations={conversations} displayName={displayName} />
         <SidebarInset className="m-panel h-[calc(100svh-2*var(--spacing-panel))] overflow-hidden rounded-2xl border border-glass-edge bg-glass-veil-light shadow-glass backdrop-blur-glass md:ml-0">
           {children}

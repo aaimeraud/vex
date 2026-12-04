@@ -11,14 +11,18 @@ import {
 } from "../../../test/participants";
 
 import {
+  archiveConversation,
   createConversation,
+  deleteConversation,
   editMessage,
   hideConversation,
   markConversationRead,
   messageVersions,
+  renameConversation,
   replyToConversation,
   sendMessage,
   showConversation,
+  unarchiveConversation,
 } from "./actions";
 
 const admin = createAdminClient();
@@ -458,6 +462,185 @@ describe("editMessage and messageVersions", () => {
     expect(await editMessage(camilleMessage, "Rien.")).toEqual({
       ok: false,
       error: expect.stringContaining("session"),
+    });
+  });
+});
+
+describe("renameConversation, archiveConversation, unarchiveConversation", () => {
+  let conversationId: string;
+
+  beforeAll(async () => {
+    await signInAs(camille);
+    const created = await createConversation("Quel vélo choisir ?");
+    if (!created.ok) throw new Error("Test setup failed: conversation not created");
+    conversationId = created.id;
+  });
+
+  async function stateOf(id: string) {
+    const { data, error } = await admin.from("conversations").select("title, archived_at").eq("id", id).single();
+    if (error !== null) throw new Error(`Reading the conversation failed: ${error.message}`);
+    return { title: data.title, archived: data.archived_at !== null };
+  }
+
+  it("lets both participants rename, trimmed", async () => {
+    await signInAs(camille);
+    expect(await renameConversation(conversationId, "  Vélo de ville  ")).toEqual({ ok: true });
+    expect((await stateOf(conversationId)).title).toBe("Vélo de ville");
+
+    await signInAs(leo);
+    expect(await renameConversation(conversationId, "Budget vélo")).toEqual({ ok: true });
+    expect((await stateOf(conversationId)).title).toBe("Budget vélo");
+  });
+
+  it("refuses an empty or too long title", async () => {
+    await signInAs(camille);
+
+    expect(await renameConversation(conversationId, "  ")).toEqual({ ok: false, error: "Le titre est vide." });
+    expect(await renameConversation(conversationId, "a".repeat(101))).toEqual({
+      ok: false,
+      error: expect.stringContaining("dépasse"),
+    });
+    expect((await stateOf(conversationId)).title).toBe("Budget vélo");
+  });
+
+  it("refuses another account, as a missing conversation", async () => {
+    await signInAs(sacha);
+
+    expect(await renameConversation(conversationId, "Piraté")).toEqual({
+      ok: false,
+      error: expect.stringContaining("n’existe pas"),
+    });
+    expect(await archiveConversation(conversationId)).toMatchObject({ ok: false });
+    expect(await stateOf(conversationId)).toEqual({ title: "Budget vélo", archived: false });
+  });
+
+  it("lets the user archive and unarchive her conversation", async () => {
+    await signInAs(camille);
+
+    expect(await archiveConversation(conversationId)).toEqual({ ok: true });
+    expect((await stateOf(conversationId)).archived).toBe(true);
+    expect(await unarchiveConversation(conversationId)).toEqual({ ok: true });
+    expect((await stateOf(conversationId)).archived).toBe(false);
+  });
+
+  it("refuses the archive to the responder", async () => {
+    await signInAs(leo);
+
+    expect(await archiveConversation(conversationId)).toEqual({
+      ok: false,
+      error: expect.stringContaining("ne peux pas"),
+    });
+    expect((await stateOf(conversationId)).archived).toBe(false);
+  });
+
+  it("refuses to unarchive to the responder and to another account", async () => {
+    await signInAs(camille);
+    expect(await archiveConversation(conversationId)).toEqual({ ok: true });
+
+    await signInAs(leo);
+    expect(await unarchiveConversation(conversationId)).toEqual({
+      ok: false,
+      error: expect.stringContaining("ne peux pas"),
+    });
+    await signInAs(sacha);
+    expect(await unarchiveConversation(conversationId)).toEqual({
+      ok: false,
+      error: expect.stringContaining("n’existe pas"),
+    });
+    expect((await stateOf(conversationId)).archived).toBe(true);
+
+    await signInAs(camille);
+    expect(await unarchiveConversation(conversationId)).toEqual({ ok: true });
+  });
+
+  it("refuses the name of the empty screen as a title", async () => {
+    await signInAs(camille);
+
+    expect(await renameConversation(conversationId, "Nouvelle conversation")).toMatchObject({ ok: false });
+    expect((await stateOf(conversationId)).title).toBe("Budget vélo");
+  });
+
+  it("answers an id that is not one as a missing conversation", async () => {
+    await signInAs(camille);
+
+    expect(await renameConversation("not-an-id", "Titre")).toMatchObject({ ok: false });
+    expect(await unarchiveConversation("not-an-id")).toMatchObject({ ok: false });
+  });
+
+  it("asks to sign in again without a session", async () => {
+    await signOutOfJar();
+
+    for (const result of [
+      await renameConversation(conversationId, "Titre"),
+      await archiveConversation(conversationId),
+      await unarchiveConversation(conversationId),
+      await deleteConversation(conversationId),
+    ]) {
+      expect(result).toEqual({ ok: false, error: expect.stringContaining("session") });
+    }
+    expect(await stateOf(conversationId)).toEqual({ title: "Budget vélo", archived: false });
+  });
+});
+
+describe("deleteConversation", () => {
+  let conversationId: string;
+
+  beforeAll(async () => {
+    await signInAs(camille);
+    const created = await createConversation("Comment me préparer à un entretien ?");
+    if (!created.ok) throw new Error("Test setup failed: conversation not created");
+    conversationId = created.id;
+    await signInAs(leo);
+    const reply = await replyToConversation(conversationId, "Relis l'offre.");
+    if (!reply.ok) throw new Error("Test setup failed: reply not sent");
+  });
+
+  async function rowsOf(id: string) {
+    const [conversations, messages] = await Promise.all([
+      admin.from("conversations").select("id", { count: "exact", head: true }).eq("id", id),
+      admin.from("messages").select("id", { count: "exact", head: true }).eq("conversation_id", id),
+    ]);
+    if (conversations.error !== null || messages.error !== null) throw new Error("Counting rows failed");
+    return { conversations: conversations.count, messages: messages.count };
+  }
+
+  it("refuses the responder and another account", async () => {
+    await signInAs(leo);
+    expect(await deleteConversation(conversationId)).toEqual({
+      ok: false,
+      error: expect.stringContaining("ne peux pas"),
+    });
+    await signInAs(sacha);
+    expect(await deleteConversation(conversationId)).toEqual({
+      ok: false,
+      error: expect.stringContaining("n’existe pas"),
+    });
+
+    expect(await rowsOf(conversationId)).toEqual({ conversations: 1, messages: 2 });
+  });
+
+  it("deletes the user's conversation with its messages", async () => {
+    await signInAs(camille);
+
+    expect(await deleteConversation(conversationId)).toEqual({ ok: true });
+    expect(await rowsOf(conversationId)).toEqual({ conversations: 0, messages: 0 });
+  });
+
+  it("answers an id that is not one as a missing conversation", async () => {
+    await signInAs(camille);
+
+    expect(await deleteConversation("not-an-id")).toEqual({
+      ok: false,
+      error: expect.stringContaining("n’existe pas"),
+    });
+  });
+
+  it("answers a second delete as a missing conversation", async () => {
+    await signInAs(camille);
+
+    expect(await deleteConversation(conversationId)).toEqual({
+      ok: false,
+      error: expect.stringContaining("n’existe pas"),
     });
   });
 });

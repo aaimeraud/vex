@@ -1,8 +1,9 @@
 "use client";
 
-import { PlusIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, PlusIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useId, useState } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Button } from "@/components/ui/button";
@@ -35,9 +36,11 @@ export type ConversationSummary = {
   lastMessageAt: string;
   /** A message of the other is newer than the user's last read. */
   unread: boolean;
+  /** In her archives, out of the main list. */
+  archived: boolean;
 };
 
-/** The user's conversations, newest first, grouped by day. */
+/** The user's conversations, newest first, grouped by day; her archives apart. */
 export function ConversationList({
   conversations,
   displayName,
@@ -47,6 +50,17 @@ export function ConversationList({
 }) {
   const pathname = usePathname();
   const now = useDeviceNow();
+  const mainList = conversations.filter((c) => !c.archived);
+  const archives = conversations.filter((c) => c.archived);
+  const archivesId = useId();
+  // Closed by default; opened when an archived conversation comes on screen,
+  // and the toggle still closes it.
+  const [showArchives, setShowArchives] = useState(false);
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (pathname !== seenPath) {
+    setSeenPath(pathname);
+    if (archives.some((c) => pathname === `/c/${c.id}`)) setShowArchives(true);
+  }
   const { isMobile, setOpenMobile } = useSidebar();
   // Phone: the list is a full screen, so picking an item closes it.
   const close = () => {
@@ -78,7 +92,7 @@ export function ConversationList({
       <SidebarContent className="gap-3 px-2 pt-2">
         {/* Groups need the device's date: rendered once hydrated. */}
         {now !== null &&
-          groupByDay(conversations, now).map(([label, items]) => (
+          groupByDay(mainList, now).map(([label, items]) => (
             <SidebarGroup key={label}>
               <SidebarGroupLabel className="mb-1 font-mono tracking-widest uppercase">
                 {label}
@@ -86,22 +100,41 @@ export function ConversationList({
               <SidebarGroupContent>
                 <SidebarMenu className="gap-1">
                   {items.map((conversation) => (
-                    <SidebarMenuItem key={conversation.id}>
-                      <SidebarMenuButton
-                        isActive={pathname === `/c/${conversation.id}`}
-                        className="h-9 text-meta data-active:font-medium"
-                        render={<Link href={`/c/${conversation.id}`} onClick={close} />}
-                      >
-                        <span className="truncate">{conversation.title}</span>
-                        {conversation.unread && <UnreadDot />}
-                        <RowEnd conversation={conversation} now={now} />
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
+                    <ConversationRow key={conversation.id} conversation={conversation} now={now} onPick={close} />
                   ))}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
           ))}
+        {now !== null && archives.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel
+              render={
+                <button
+                  type="button"
+                  aria-expanded={showArchives}
+                  aria-controls={archivesId}
+                  onClick={() => setShowArchives(!showArchives)}
+                />
+              }
+              className="mb-1 gap-1 font-mono tracking-widest uppercase"
+            >
+              {showArchives ? <ChevronDownIcon /> : <ChevronRightIcon />}
+              {fr("Archives")}
+              {/* Folded, an unread reply would go unnoticed. */}
+              {archives.some((c) => c.unread) && <UnreadDot />}
+              <span className="ml-auto tabular-nums">{archives.length}</span>
+            </SidebarGroupLabel>
+            {/* Always in the DOM, for aria-controls; hidden when closed. */}
+            <SidebarGroupContent id={archivesId} hidden={!showArchives}>
+                <SidebarMenu className="gap-1">
+                  {archives.map((conversation) => (
+                    <ConversationRow key={conversation.id} conversation={conversation} now={now} onPick={close} />
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
       <SidebarFooter className="flex-row items-center justify-between gap-2 px-4 pb-4">
         {/* Settings arrive with the profile ticket; sign-out stays reachable. */}
@@ -121,6 +154,31 @@ function groupByDay(conversations: ConversationSummary[], now: Date) {
     groups.set(label, [...(groups.get(label) ?? []), conversation]);
   }
   return [...groups];
+}
+
+function ConversationRow({
+  conversation,
+  now,
+  onPick,
+}: {
+  conversation: ConversationSummary;
+  now: Date;
+  onPick: () => void;
+}) {
+  const pathname = usePathname();
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={pathname === `/c/${conversation.id}`}
+        className="h-9 text-meta data-active:font-medium"
+        render={<Link href={`/c/${conversation.id}`} onClick={onPick} />}
+      >
+        <span className="truncate">{conversation.title}</span>
+        {conversation.unread && <UnreadDot />}
+        <RowEnd conversation={conversation} now={now} />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
 }
 
 /** The time of the last message, or "Léo écrit…" while he types. */
