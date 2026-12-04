@@ -39,6 +39,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"hidden_conversations": {
+                  Row: {
+                    "conversation_id": string,"hidden_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "conversation_id": string,"hidden_at"?: string
+                  }
+                  Update: {
+                    "conversation_id"?: string,"hidden_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "hidden_conversations_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: true
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"messages": {
                   Row: {
                     "author_id": string,"body": string,"conversation_id": string,"created_at": string,"id": string
