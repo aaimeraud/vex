@@ -1,0 +1,54 @@
+export const metadata = {
+  title: "Temps réel",
+  description: "Le flux Realtime, les reconnexions et l’animation des messages.",
+};
+
+# Temps réel
+
+Quand Léo (répondant) répond, la réponse apparaît chez Camille (utilisatrice) sans recharger la page. Dans l’autre sens, un message de Camille apparaît dans la vue admin. Les listes se réordonnent en direct, et une nouvelle conversation apparaît chez Léo.
+
+## Le flux
+
+1. Une ligne change dans `messages` ou `conversations`. Les deux tables sont dans la publication `supabase_realtime` (migration `20261204120000_publish_conversations_to_realtime.sql`).
+2. **Realtime** (le service de Supabase qui pousse les changements de la base, voir la [doc Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes)) vérifie chaque insertion et chaque modification avec la RLS de l’abonné. Sacha ne reçoit jamais un message de Camille.
+3. Le navigateur reçoit l’événement dans `src/lib/realtime/live-changes.ts`, le seul module qui s’abonne. Il le traduit en événement typé (`ChangeEvent`, dans `events.ts`).
+4. `LiveRefresh` recharge les données du serveur (`router.refresh()`). Plusieurs événements proches ne déclenchent qu’un rechargement.
+
+Le serveur reste la seule source de vérité : l’événement dit seulement « quelque chose a changé », et la page relit les données sous la RLS.
+
+Deux points à connaître :
+
+- **Le jeton** : avant de s’abonner, le module donne le jeton de session à Realtime (`realtime.setAuth()`). Sans lui, le canal se connecte en anonyme et la RLS ne laisse rien passer.
+- **Les suppressions** ne passent pas par la RLS. Elles ne portent que la clé primaire : un abonné apprend au plus l’identifiant d’une conversation supprimée, qui disparaît alors de sa liste.
+
+## Les reconnexions
+
+Le module se réabonne seul. La logique vit dans `keep-subscribed.ts`, testée avec de fausses horloges : il n’y a jamais plus d’un canal ouvert, et un canal remplacé est fermé même s’il finit de s’ouvrir après coup.
+
+| Situation | Ce qui se passe |
+| -- | -- |
+| Le canal tombe (erreur, délai, fermeture) | nouvel essai après 1 s, puis 2 s, 4 s… jusqu’à 30 s |
+| Le canal revient | rechargement des données, pour rattraper les événements manqués |
+| L’appareil revient en ligne, ou l’onglet au premier plan | canal ouvert : rechargement des données ; canal en attente : réabonnement immédiat, puis rechargement |
+
+Un téléphone suspend la connexion quand l’app passe en arrière-plan : le retour au premier plan rattrape ce qui a été manqué.
+
+## L’animation
+
+Un message de l’autre, arrivé **depuis l’ouverture de la conversation**, apparaît mot par mot en fondu. Les messages déjà là à l’ouverture s’affichent tels quels.
+
+Realtime livre un message d’un bloc, pas mot par mot. La révélation progressive se fait donc dans le navigateur : `revealSegments` (`src/lib/reveal.ts`) découpe le texte en mots en gardant les espaces et les retours à la ligne. Chaque mot reçoit un délai égal à sa position multipliée par `--duration-word-stagger` (28 ms), et un fondu de `--duration-word`. Après 120 mots, les suivants apparaissent avec le dernier, pour qu’un long message ne mette pas des secondes à s’afficher.
+
+`prefers-reduced-motion` désactive l’animation : les classes passent par la variante `motion-safe` de Tailwind.
+
+## Le défilement
+
+Le fil défile pour montrer le message qui arrive, sauf si le lecteur est remonté plus haut : le Message Scroller détecte la molette, le toucher et le clavier, et laisse le fil où il est.
+
+## Les tests
+
+- **Seam A** (`supabase/tests/database/realtime.test.sql`) : la publication contient les deux tables, et leur RLS reste activée.
+- **Filtrage par la RLS** (`src/lib/realtime/realtime.int.test.ts`, avec Vitest sur la base locale) : c’est Realtime qui applique la RLS, donc le test passe par de vrais clients Realtime plutôt que par pgTAP.
+  Trois clients : la conversation et le message de Camille arrivent chez elle et chez Léo, jamais chez Sacha.
+- **Unitaires** : `keep-subscribed.test.ts` (reconnexions), `events.test.ts` et `reveal.test.ts`.
+- Le reste (animation, défilement) se vérifie à la main sur deux navigateurs.
