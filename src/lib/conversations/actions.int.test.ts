@@ -10,7 +10,14 @@ import {
   type TestParticipant,
 } from "../../../test/participants";
 
-import { createConversation, replyToConversation, sendMessage } from "./actions";
+import {
+  createConversation,
+  hideConversation,
+  markConversationRead,
+  replyToConversation,
+  sendMessage,
+  showConversation,
+} from "./actions";
 
 const admin = createAdminClient();
 let camille: TestParticipant;
@@ -226,6 +233,129 @@ describe("replyToConversation", () => {
     expect(await replyToConversation(conversationId, "Bonjour")).toEqual({
       ok: false,
       error: "Ta session a expiré. Reconnecte-toi.",
+    });
+  });
+});
+
+describe("markConversationRead", () => {
+  let conversationId: string;
+
+  beforeAll(async () => {
+    await signInAs(camille);
+    const result = await createConversation("Une question à lire");
+    if (!result.ok) throw new Error(result.error);
+    conversationId = result.id;
+  });
+
+  async function readersOf(id: string) {
+    const { data, error } = await admin
+      .from("conversation_reads")
+      .select("participant_id")
+      .eq("conversation_id", id);
+    if (error !== null) throw new Error(`Reading the reads failed: ${error.message}`);
+    return data.map((row) => row.participant_id).sort();
+  }
+
+  it("records the responder's read, then the user's", async () => {
+    await signInAs(leo);
+    expect(await markConversationRead(conversationId)).toEqual({ ok: true });
+
+    await signInAs(camille);
+    expect(await markConversationRead(conversationId)).toEqual({ ok: true });
+
+    expect(await readersOf(conversationId)).toEqual([camille.id, leo.id].sort());
+  });
+
+  it("hides the conversation from another account", async () => {
+    await signInAs(sacha);
+
+    expect(await markConversationRead(conversationId)).toEqual({
+      ok: false,
+      error: "Cette conversation n’existe pas.",
+    });
+  });
+
+  it("refuses an identifier that is not a conversation id", async () => {
+    await signInAs(camille);
+
+    expect(await markConversationRead("pas-un-uuid")).toEqual({
+      ok: false,
+      error: "Cette conversation n’existe pas.",
+    });
+  });
+
+  it("asks to sign in again without a session", async () => {
+    signOutOfJar();
+
+    expect(await markConversationRead(conversationId)).toEqual({
+      ok: false,
+      error: "Ta session a expiré. Reconnecte-toi.",
+    });
+  });
+});
+
+describe("hideConversation and showConversation", () => {
+  let answered: string;
+  let toAnswer: string;
+
+  beforeAll(async () => {
+    await signInAs(camille);
+    const first = await createConversation("Quel budget pour un vélo ?");
+    const second = await createConversation("Comment préparer un entretien ?");
+    if (!first.ok || !second.ok) throw new Error("Test setup failed: conversation not created");
+    answered = first.id;
+    toAnswer = second.id;
+    await signInAs(leo);
+    const reply = await replyToConversation(answered, "Autour de 500 €.");
+    if (!reply.ok) throw new Error("Test setup failed: reply not sent");
+  });
+
+  async function isHidden(id: string) {
+    const { count, error } = await admin
+      .from("hidden_conversations")
+      .select("conversation_id", { count: "exact", head: true })
+      .eq("conversation_id", id);
+    if (error !== null) throw new Error(`Reading the hidden rows failed: ${error.message}`);
+    return count === 1;
+  }
+
+  it("hides an answered conversation, twice without error, then shows it", async () => {
+    await signInAs(leo);
+
+    expect(await hideConversation(answered)).toEqual({ ok: true });
+    expect(await hideConversation(answered)).toEqual({ ok: true });
+    expect(await isHidden(answered)).toBe(true);
+
+    expect(await showConversation(answered)).toEqual({ ok: true });
+    expect(await isHidden(answered)).toBe(false);
+  });
+
+  it("refuses to hide a conversation to answer", async () => {
+    await signInAs(leo);
+
+    expect(await hideConversation(toAnswer)).toEqual({
+      ok: false,
+      error: expect.stringContaining("attend ta réponse"),
+    });
+    expect(await isHidden(toAnswer)).toBe(false);
+  });
+
+  it("refuses both to the user, even on her own conversation", async () => {
+    await signInAs(leo);
+    await hideConversation(answered);
+    await signInAs(camille);
+
+    expect(await hideConversation(answered)).toEqual({ ok: false, error: expect.any(String) });
+    expect(await showConversation(answered)).toEqual({ ok: false, error: expect.any(String) });
+    expect(await isHidden(answered)).toBe(true);
+  });
+
+  it("answers an id that is not one as a missing conversation", async () => {
+    await signInAs(leo);
+
+    expect(await hideConversation("not-an-id")).toEqual({
+      ok: false,
+      error: expect.stringContaining("n’existe pas"),
     });
   });
 });

@@ -6,10 +6,15 @@ import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Composer, type SendResult } from "@/components/conversations/composer";
+import { ReadMarker } from "@/components/conversations/read-marker";
 import { Thread, type ThreadMessage } from "@/components/conversations/thread";
+import { TypingLine } from "@/components/conversations/typing-line";
+import { useTypingDraft } from "@/components/conversations/typing-provider";
 import { replyToConversation } from "@/lib/conversations/actions";
 import type { Turn } from "@/lib/conversations/inbox";
 import { fr } from "@/lib/typography";
+
+import { VisibilityButton } from "./visibility-button";
 
 /** One conversation, seen by the responder. */
 export function ReplyView({
@@ -18,7 +23,9 @@ export function ReplyView({
   turn,
   followUp,
   ownerName,
+  hidden,
   messages,
+  readReceiptId,
 }: {
   conversationId: string;
   title: string;
@@ -27,9 +34,13 @@ export function ReplyView({
   followUp: boolean;
   /** The display name from the owner's profile, never written in the code. */
   ownerName: string;
+  /** Hidden from the inbox: offers « Afficher » instead of « Masquer ». */
+  hidden: boolean;
   messages: ThreadMessage[];
+  readReceiptId: string | null;
 }) {
   const router = useRouter();
+  const onDraftChange = useTypingDraft(conversationId);
 
   async function send(body: string): Promise<SendResult> {
     const result = await replyToConversation(conversationId, body);
@@ -57,11 +68,21 @@ export function ReplyView({
             {turn === "to-answer" ? fr("À répondre") : fr("Répondue")}
           </span>
         </div>
+        {/* Only an answered conversation can be hidden. */}
+        {(hidden || turn === "answered") && (
+          <span className="ml-auto">
+            {/* key: an error of another conversation never stays on screen. */}
+            <VisibilityButton key={conversationId} conversationId={conversationId} hidden={hidden} />
+          </span>
+        )}
       </header>
-      <Thread key={conversationId} messages={messages} />
+      <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
+      <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} />
+      <TypingLine conversationId={conversationId} />
       <div className="mx-auto w-full max-w-2xl px-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] md:px-6">
         <Composer
           onSend={send}
+          onDraftChange={onDraftChange}
           placeholder={placeholderFor(followUp, ownerName)}
         />
       </div>

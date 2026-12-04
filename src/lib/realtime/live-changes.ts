@@ -3,14 +3,16 @@ import { createClient } from "@/lib/supabase/client";
 import {
   conversationEvent,
   messageEvent,
+  readEvent,
   type ChangeEvent,
   type ConversationRow,
   type MessageRow,
+  type ReadRow,
 } from "./events";
 import { keepSubscribed } from "./keep-subscribed";
 
-// The only place that subscribes to Realtime. RLS decides which rows reach
-// the participant. keepSubscribed() rejoins after a failure; a device back
+// The only place that subscribes to Postgres Changes: messages,
+// conversations and read rows (typing goes through typing-channels.ts). RLS decides which rows reach the participant. keepSubscribed() rejoins after a failure; a device back
 // online or a tab back in the foreground wakes it, and `onResync` then asks
 // the view to reload what may have been missed.
 
@@ -19,7 +21,7 @@ export type LiveChangesHandlers = {
   onResync: () => void;
 };
 
-/** Subscribes to messages and conversations. Returns the unsubscribe. */
+/** Subscribes to the changes the views show. Returns the unsubscribe. */
 export function subscribeToChanges({ onEvent, onResync }: LiveChangesHandlers): () => void {
   const supabase = createClient();
   const emit = (event: ChangeEvent | null) => {
@@ -43,6 +45,11 @@ export function subscribeToChanges({ onEvent, onResync }: LiveChangesHandlers): 
           "postgres_changes",
           { event: "*", schema: "public", table: "conversations" },
           (payload) => emit(conversationEvent(payload)),
+        )
+        .on<ReadRow>(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "conversation_reads" },
+          (payload) => emit(readEvent(payload)),
         )
         .subscribe((status) => report(status));
       return () => void supabase.removeChannel(channel);

@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 
 import { AdminShell } from "@/components/admin/admin-shell";
 import { currentParticipant } from "@/lib/auth/session";
+import { turnOf } from "@/lib/conversations/inbox";
+import { participantNames } from "@/lib/conversations/names";
 import { previewOf } from "@/lib/conversations/preview";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
@@ -21,26 +23,46 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   // RLS lets the responder read every conversation. Only the last message of
   // each one is needed, for the preview.
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("conversations")
-    .select("id, title, owner_id, last_message_at, last_message_author_id, messages(body)")
-    .order("last_message_at", { ascending: false })
-    .order("created_at", { referencedTable: "messages", ascending: false })
-    .limit(1, { referencedTable: "messages" });
-  if (error !== null) {
-    console.error("loading the inbox failed", error.message);
+  const [inbox, names, hidden] = await Promise.all([
+    supabase
+      .from("conversations")
+      .select("id, title, owner_id, last_message_at, last_message_author_id, unread, messages(body)")
+      .order("last_message_at", { ascending: false })
+      .order("created_at", { referencedTable: "messages", ascending: false })
+      .limit(1, { referencedTable: "messages" }),
+    // For "Camille écrit…" in the list and the thread.
+    participantNames(),
+    supabase.from("hidden_conversations").select("conversation_id"),
+  ]);
+  if (inbox.error !== null) {
+    console.error("loading the inbox failed", inbox.error.message);
     throw new Error(fr("Impossible de charger les conversations."));
   }
 
+  if (hidden.error !== null) {
+    // Hiding only tidies: without it, every conversation shows.
+    console.error("loading hidden conversations failed", hidden.error.message);
+  }
+  const hiddenIds = new Set((hidden.data ?? []).map((row) => row.conversation_id));
+
   return (
     <AdminShell
-      rows={data.map((c) => ({
+      selfId={participant.id}
+      names={names}
+      rows={inbox.data.map((c) => ({
         id: c.id,
         title: c.title,
         ownerId: c.owner_id,
         lastMessageAt: c.last_message_at,
         lastMessageAuthorId: c.last_message_author_id,
+        unread: c.unread === true,
         preview: previewOf(c.messages[0]?.body ?? ""),
+        // Hidden only while answered: if the user wrote as it was being
+        // hidden (the trigger ran first), it must still show « à répondre ».
+        hidden:
+          hiddenIds.has(c.id) &&
+          turnOf({ id: c.id, ownerId: c.owner_id, lastMessageAuthorId: c.last_message_author_id }) ===
+            "answered",
       }))}
     >
       {children}

@@ -1,6 +1,6 @@
 export const metadata = {
   title: "Temps réel",
-  description: "Le flux Realtime, les reconnexions et l’animation des messages.",
+  description: "Le flux Realtime, les reconnexions, l’indicateur de frappe et l’animation des messages.",
 };
 
 # Temps réel
@@ -9,9 +9,9 @@ Quand Léo (répondant) répond, la réponse apparaît chez Camille (utilisatric
 
 ## Le flux
 
-1. Une ligne change dans `messages` ou `conversations`. Les deux tables sont dans la publication `supabase_realtime` (migration `20261204120000_publish_conversations_to_realtime.sql`).
+1. Une ligne change dans `messages`, `conversations` ou `conversation_reads`. Ces tables sont dans la publication `supabase_realtime` (migrations `20261204120000_publish_conversations_to_realtime.sql` et `20261204130000_create_conversation_reads.sql`). Une lecture fait apparaître « Lu » chez l’autre, et retire le point « non lue » sur mes autres onglets.
 2. **Realtime** (le service de Supabase qui pousse les changements de la base, voir la [doc Postgres Changes](https://supabase.com/docs/guides/realtime/postgres-changes)) vérifie chaque insertion et chaque modification avec la RLS de l’abonné. Sacha ne reçoit jamais un message de Camille.
-3. Le navigateur reçoit l’événement dans `src/lib/realtime/live-changes.ts`, le seul module qui s’abonne. Il le traduit en événement typé (`ChangeEvent`, dans `events.ts`).
+3. Le navigateur reçoit l’événement dans `src/lib/realtime/live-changes.ts`, le seul module qui s’abonne aux changements de la base (la frappe a ses propres canaux, voir plus bas). Il le traduit en événement typé (`ChangeEvent`, dans `events.ts`).
 4. `LiveRefresh` recharge les données du serveur (`router.refresh()`). Plusieurs événements proches ne déclenchent qu’un rechargement.
 
 Le serveur reste la seule source de vérité : l’événement dit seulement « quelque chose a changé », et la page relit les données sous la RLS.
@@ -33,6 +33,36 @@ Le module se réabonne seul. La logique vit dans `keep-subscribed.ts`, testée a
 
 Un téléphone suspend la connexion quand l’app passe en arrière-plan : le retour au premier plan rattrape ce qui a été manqué.
 
+## « En train d’écrire »
+
+Quand Léo tape une réponse, Camille voit « Léo écrit… » dans le fil et dans sa liste. Quand Camille tape, la ligne de sa conversation affiche « Camille écrit… » dans la vue admin, et le fil le montre aussi.
+
+Le signal n’est **jamais écrit en base**. Il passe par **Broadcast**, le service de Realtime qui relaie des messages d’un client à l’autre (voir la [doc Broadcast](https://supabase.com/docs/guides/realtime/broadcast)).
+
+| Règle | Valeur |
+| -- | -- |
+| Canal | un par conversation, `typing:<id de la conversation>`, **privé** |
+| Envoi | « écrit » au plus une fois toutes les 2 s pendant la frappe ; « arrêté » dès l’envoi, sans attendre le serveur, quand le brouillon est effacé ou quand on quitte la conversation |
+| Expiration | sans nouvelle depuis 5 s, le récepteur oublie le signal (onglet fermé, « arrêté » perdu) |
+| Prénom | lu dans `profiles`, jamais écrit dans le code ; sans profil, « Écrit… » |
+
+La logique pure vit dans `src/lib/realtime/typing.ts` (cadence d’envoi, état et expiration côté récepteur). `typing-channels.ts` rejoint les canaux. `TypingProvider` les ouvre pour les conversations de la liste, et fournit `useTyper` (qui écrit ?) et `useTypingDraft` (le brouillon du `Composer`). Un signal venu d’un autre onglet de la même personne est ignoré.
+
+Realtime limite le nombre de canaux par connexion (100 par défaut). Seules les 50 conversations les plus récentes de la liste ont donc un canal de frappe, plus la conversation ouverte, qui en a toujours un.
+
+### Les canaux privés
+
+Un canal **privé** (`{ config: { private: true } }`) n’est ouvert qu’aux sessions que la base autorise : c’est la **Realtime Authorization** (voir la [doc](https://supabase.com/docs/guides/realtime/authorization)). Avant d’accepter une connexion, Realtime lit la table `realtime.messages` sous la RLS de la personne, avec le nom du canal dans `realtime.topic()`.
+
+Deux politiques (migration `20261204140000_authorize_typing_channels.sql`) :
+
+- **Rejoindre** (`select`) et **envoyer** (`insert`) : seulement du Broadcast, et seulement si la conversation nommée par le canal est visible. La sous-requête passe par la RLS de `conversations` : Camille et Léo passent, Sacha non.
+- Un nom de canal mal formé ne lève pas d’erreur : `private.typing_conversation_id` renvoie `null`, et la connexion est refusée.
+
+Un visiteur sans session, ou Sacha, ne peut ni rejoindre le canal ni y envoyer.
+
+En production, désactiver **« Allow public access »** dans les réglages Realtime du projet : seuls les canaux privés sont alors acceptés, et aucun canal public ne peut porter le même nom. Le contenu du signal (`participantId`) est déclaré par l’émetteur : seuls les deux participants peuvent émettre, donc l’enjeu reste limité.
+
 ## L’animation
 
 Un message de l’autre, arrivé **depuis l’ouverture de la conversation**, apparaît mot par mot en fondu. Les messages déjà là à l’ouverture s’affichent tels quels.
@@ -47,8 +77,11 @@ Le fil défile pour montrer le message qui arrive, sauf si le lecteur est remont
 
 ## Les tests
 
-- **Seam A** (`supabase/tests/database/realtime.test.sql`) : la publication contient les deux tables, et leur RLS reste activée.
+- **Seam A** (`supabase/tests/database/realtime.test.sql`) : la publication contient les trois tables, et leur RLS reste activée.
 - **Filtrage par la RLS** (`src/lib/realtime/realtime.int.test.ts`, avec Vitest sur la base locale) : c’est Realtime qui applique la RLS, donc le test passe par de vrais clients Realtime plutôt que par pgTAP.
   Trois clients : la conversation et le message de Camille arrivent chez elle et chez Léo, jamais chez Sacha.
 - **Unitaires** : `keep-subscribed.test.ts` (reconnexions), `events.test.ts` et `reveal.test.ts`.
-- Le reste (animation, défilement) se vérifie à la main sur deux navigateurs.
+- **Canaux privés, seam A** (`supabase/tests/database/typing-channels.test.sql`) : la RLS de `realtime.messages` laisse rejoindre et envoyer Camille et Léo, refuse Sacha, l’anonyme, Presence et un nom de canal mal formé.
+- **Canaux privés, de bout en bout** (`realtime.int.test.ts`) : Sacha et l’anonyme ne rejoignent pas le canal ; le signal de Camille arrive chez Léo seulement.
+- **Unitaires** : `typing.test.ts` (cadence de 2 s, arrêt, expiration).
+- Le reste (animation, défilement, affichage de la frappe) se vérifie à la main sur deux navigateurs.

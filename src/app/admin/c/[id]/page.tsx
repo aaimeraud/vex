@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ReplyView } from "@/components/admin/reply-view";
 import { currentParticipant } from "@/lib/auth/session";
 import { isResponder, turnOf } from "@/lib/conversations/inbox";
+import { readReceiptFor } from "@/lib/conversations/read-receipt";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -43,35 +44,52 @@ export default async function AdminConversationPage({ params }: PageProps<"/admi
   if (conversation.data === null) notFound();
 
   const owner = conversation.data.owner_id;
-  const profile = await supabase
-    .from("profiles")
-    .select("display_name")
-    .eq("id", owner)
-    .maybeSingle();
+  const [profile, ownerRead, hidden] = await Promise.all([
+    supabase.from("profiles").select("display_name").eq("id", owner).maybeSingle(),
+    supabase
+      .from("conversation_reads")
+      .select("last_read_at")
+      .eq("conversation_id", id)
+      .eq("participant_id", owner)
+      .maybeSingle(),
+    supabase.from("hidden_conversations").select("conversation_id").eq("conversation_id", id).maybeSingle(),
+  ]);
   // The name labels the user's messages and the composer: without it the
   // view still works, so the error is only logged.
   if (profile.error !== null) console.error("loading owner profile failed", profile.error.message);
   const ownerName = profile.data?.display_name ?? "";
+  // "Lu" is a hint: without the read the thread is still right.
+  if (ownerRead.error !== null) console.error("loading owner read failed", ownerRead.error.message);
+
+  // Hiding only tidies the inbox: without the state, the header offers
+  // « Masquer », which is harmless on a hidden conversation.
+  if (hidden.error !== null) console.error("loading hidden state failed", hidden.error.message);
+  const turn = turnOf({
+    id: conversation.data.id,
+    ownerId: owner,
+    lastMessageAuthorId: conversation.data.last_message_author_id,
+  });
+
+  const thread = messages.data.map((m) => ({
+    id: m.id,
+    body: m.body,
+    createdAt: m.created_at,
+    // The responder's messages: on the right, and the scroll anchor.
+    mine: isResponder(m.author_id, owner),
+    authorName: ownerName,
+  }));
 
   return (
     <ReplyView
       conversationId={conversation.data.id}
       title={conversation.data.title}
-      turn={turnOf({
-        id: conversation.data.id,
-        ownerId: owner,
-        lastMessageAuthorId: conversation.data.last_message_author_id,
-      })}
+      turn={turn}
       followUp={isResponder(conversation.data.last_message_author_id, owner)}
       ownerName={ownerName}
-      messages={messages.data.map((m) => ({
-        id: m.id,
-        body: m.body,
-        createdAt: m.created_at,
-        // The responder's messages: on the right, and the scroll anchor.
-        mine: isResponder(m.author_id, owner),
-        authorName: ownerName,
-      }))}
+      // As in the inbox: a conversation to answer is never shown hidden.
+      hidden={hidden.data !== null && turn === "answered"}
+      messages={thread}
+      readReceiptId={readReceiptFor(thread, ownerRead.data?.last_read_at ?? null)}
     />
   );
 }

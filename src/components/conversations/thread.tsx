@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { useDeviceNow } from "@/hooks/use-device-now";
 import { daySeparator, messageTime, sameDay } from "@/lib/dates";
+import { fr } from "@/lib/typography";
 
 import { RevealText } from "./reveal-text";
 
@@ -32,7 +33,14 @@ export type ThreadMessage = {
  * the scroller remembers the messages it has seen, so a new conversation
  * needs a fresh one, or it would anchor on a message of the previous one.
  */
-export function Thread({ messages }: { messages: ThreadMessage[] }) {
+export function Thread({
+  messages,
+  readReceiptId = null,
+}: {
+  messages: ThreadMessage[];
+  /** The viewer's message the other has read, shown "Lu" (see read-receipt.ts). */
+  readReceiptId?: string | null;
+}) {
   const now = useDeviceNow();
   // The messages already there when the conversation opened: only the ones
   // that arrive afterwards are revealed. Remounting with a new key resets it.
@@ -60,7 +68,9 @@ export function Thread({ messages }: { messages: ThreadMessage[] }) {
                   {/* The viewer's own messages anchor the scroll: a reply
                       then appears below without pushing them out of view. */}
                   <MessageScrollerItem messageId={message.id} scrollAnchor={message.mine}>
-                    {message.mine ? <OwnMessage message={message} now={now} /> : (
+                    {message.mine ? (
+                      <OwnMessage message={message} now={now} read={message.id === readReceiptId} />
+                    ) : (
                       <OtherMessage message={message} now={now} reveal={!initial.has(message.id)} />
                     )}
                   </MessageScrollerItem>
@@ -75,7 +85,15 @@ export function Thread({ messages }: { messages: ThreadMessage[] }) {
   );
 }
 
-function OwnMessage({ message, now }: { message: ThreadMessage; now: Date | null }) {
+function OwnMessage({
+  message,
+  now,
+  read,
+}: {
+  message: ThreadMessage;
+  now: Date | null;
+  read: boolean;
+}) {
   return (
     <Message align="end">
       <MessageContent className="items-end gap-1.5">
@@ -88,6 +106,7 @@ function OwnMessage({ message, now }: { message: ThreadMessage; now: Date | null
             {messageTime(new Date(message.createdAt))}
           </time>
         )}
+        {read && <span className="px-1 text-meta text-muted-foreground">{fr("Lu")}</span>}
       </MessageContent>
     </Message>
   );

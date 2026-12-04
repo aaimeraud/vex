@@ -53,6 +53,26 @@ La fonction s’exécute avec les droits de l’appelant : la RLS s’applique a
 5. Elle renvoie un résultat minimal, `{ ok: true, id }` ou `{ ok: false, error }` avec une erreur en français. Une conversation invisible donne « Cette conversation n’existe pas. », pour ne pas révéler qu’elle existe.
 6. Le composant navigue vers `/c/[id]` ou rafraîchit la page (`router.refresh()`).
 
+## Lu et non lu
+
+Chaque participant a une **date de lecture** par conversation, dans `conversation_reads` (`conversation_id`, `participant_id`, `last_read_at`). La ligne disparaît avec sa conversation.
+
+| Règle | Exemple |
+| -- | -- |
+| Une conversation est **non lue** si un message de l’autre est plus récent que ma date de lecture. | Léo répond à 14:32, Camille a lu à 14:20 : un point s’affiche dans sa liste. |
+| Mes propres messages ne la rendent jamais non lue. | Camille écrit à 14:40 : sa conversation reste lue pour elle. |
+| **« Lu »** s’affiche sous mon dernier message quand l’autre l’a lu. | Léo ouvre la conversation à 14:45 : « Lu » apparaît sous le message de 14:40 chez Camille. |
+
+Comment ça marche :
+
+- **Écrire une lecture** : seule la fonction `mark_conversation_read(conversation_id)` écrit dans la table (`security definer`). Elle prend l’heure du serveur, jamais celle de l’appareil, et refuse Sacha (`insufficient_privilege`). La Server Action `markConversationRead` l’appelle.
+- **Quand** : `ReadMarker` marque la conversation ouverte à l’ouverture, à chaque nouveau message, toutes les 30 s et au retour de l’onglet, tant que la page est visible. La date n’avance que si l’autre a écrit depuis : un marquage sans nouveauté ne change rien, et n’envoie donc aucun événement temps réel.
+- **Lire l’état** : `unread` est un **champ calculé** de PostgREST, une fonction SQL qui prend une ligne de `conversations` (voir la [doc Supabase](https://supabase.com/docs/guides/database/postgres/computed-columns)). Les listes l’ajoutent à leur `select`.
+- **« Lu »** : `readReceiptFor` (`src/lib/conversations/read-receipt.ts`) compare la date de lecture de l’autre à mon dernier message. Rien n’est stocké.
+- **Compteur** : `count_to_answer()` compte les conversations où le dernier message vient de l’utilisatrice. Le badge du répondant s’en servira.
+
+Migration : `supabase/migrations/20261204130000_create_conversation_reads.sql`. Tests : `supabase/tests/database/reads.test.sql`.
+
 ## Le titre
 
 `titleFromMessage` (`src/lib/conversations/title.ts`) prend la première ligne utile du message, retire le Markdown et coupe vers 60 caractères, à la fin d’un mot. « Nouvelle conversation » est le nom de l’écran, jamais un titre enregistré : une contrainte `check` de la table le refuse aussi.

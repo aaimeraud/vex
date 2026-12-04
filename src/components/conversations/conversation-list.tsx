@@ -24,11 +24,17 @@ import { useDeviceNow } from "@/hooks/use-device-now";
 import { listGroup, listLabel } from "@/lib/dates";
 import { fr } from "@/lib/typography";
 
+import { TypingIndicator } from "./typing-line";
+import { useTyper } from "./typing-provider";
+import { UnreadDot } from "./unread-dot";
+
 export type ConversationSummary = {
   id: string;
   title: string;
   /** ISO date, from the server. */
   lastMessageAt: string;
+  /** A message of the other is newer than the user's last read. */
+  unread: boolean;
 };
 
 /** The user's conversations, newest first, grouped by day. */
@@ -87,9 +93,8 @@ export function ConversationList({
                         render={<Link href={`/c/${conversation.id}`} onClick={close} />}
                       >
                         <span className="truncate">{conversation.title}</span>
-                        <span className="ml-auto shrink-0 text-meta text-muted-foreground tabular-nums">
-                          {listLabel(new Date(conversation.lastMessageAt), now)}
-                        </span>
+                        {conversation.unread && <UnreadDot />}
+                        <RowEnd conversation={conversation} now={now} />
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   ))}
@@ -116,4 +121,18 @@ function groupByDay(conversations: ConversationSummary[], now: Date) {
     groups.set(label, [...(groups.get(label) ?? []), conversation]);
   }
   return [...groups];
+}
+
+/** The time of the last message, or "Léo écrit…" while he types. */
+function RowEnd({ conversation, now }: { conversation: ConversationSummary; now: Date }) {
+  const typer = useTyper(conversation.id);
+  if (typer !== null) {
+    // The signal wins over the title: the title truncates, not the name.
+    return <TypingIndicator name={typer} className="ml-auto shrink-0 text-meta text-ink-accent" />;
+  }
+  return (
+    <span className="ml-auto shrink-0 text-meta text-muted-foreground tabular-nums">
+      {listLabel(new Date(conversation.lastMessageAt), now)}
+    </span>
+  );
 }
