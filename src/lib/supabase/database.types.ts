@@ -5,11 +5,31 @@ export type Database = {
   
   "public": {
           Tables: {
-            "conversations": {
+            "conversation_reads": {
                   Row: {
-                    "created_at": string,"id": string,"last_message_at": string,"last_message_author_id": string | null,"owner_id": string,"title": string
+                    "conversation_id": string,"last_read_at": string,"participant_id": string
                   }
                   ComputedFields: never
+                  Insert: {
+                    "conversation_id": string,"last_read_at"?: string,"participant_id"?: string
+                  }
+                  Update: {
+                    "conversation_id"?: string,"last_read_at"?: string,"participant_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conversation_reads_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"conversations": {
+                  Row: {
+                    "created_at": string,"id": string,"last_message_at": string,"last_message_author_id": string | null,"owner_id": string,"title": string,"unread": boolean | null
+                  }
+                  ComputedFields: "unread"
                   Insert: {
                     "created_at"?: string,"id"?: string,"last_message_at"?: string,"last_message_author_id"?: string | null,"owner_id"?: string,"title": string
                   }
@@ -59,8 +79,17 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_conversation":
+            "count_to_answer":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"create_conversation":
 { Args: { "body": string,"title": string }; Returns: string
+                           },
+"mark_conversation_read":
+{ Args: { "conversation_id": string }; Returns: undefined
+                           },
+"unread":
+{ Args: { "conversation": Omit<Database["public"]['Tables']["conversations"]['Row'], Database["public"]['Tables']["conversations"]['ComputedFields']> }; Returns: boolean
                            }
           }
           Enums: {

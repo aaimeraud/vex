@@ -35,7 +35,7 @@ async function signedInClient(participant: TestParticipant) {
   return client;
 }
 
-/** Collects what this client is told: message bodies and conversation titles. */
+/** Collects what this client is told: message bodies, conversation titles, reads. */
 async function listen(client: SupabaseClient<Database>) {
   const received: string[] = [];
   await new Promise<void>((resolve, reject) => {
@@ -50,6 +50,11 @@ async function listen(client: SupabaseClient<Database>) {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "conversations" },
         (payload) => received.push(payload.new.title),
+      )
+      .on<Database["public"]["Tables"]["conversation_reads"]["Row"]>(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "conversation_reads" },
+        (payload) => received.push(`read ${payload.new.conversation_id}`),
       )
       .subscribe((status, error) => {
         if (status === "SUBSCRIBED") resolve();
@@ -91,5 +96,26 @@ describe("Realtime Postgres Changes", () => {
     expect(toLeo).toEqual(expect.arrayContaining([title, body]));
     expect(toSacha).not.toContain(title);
     expect(toSacha).not.toContain(body);
+  });
+
+  it("sends a read to the conversation's participants only", async () => {
+    const asCamille = await signedInClient(camille);
+    const asLeo = await signedInClient(leo);
+    const created = await asCamille.rpc("create_conversation", {
+      title: `Lecture ${crypto.randomUUID()}`,
+      body: "Tu as vu ?",
+    });
+    expect(created.error).toBeNull();
+    const [toCamille, toSacha] = await Promise.all([
+      listen(asCamille),
+      signedInClient(sacha).then(listen),
+    ]);
+
+    const { error } = await asLeo.rpc("mark_conversation_read", { conversation_id: created.data ?? "" });
+    expect(error).toBeNull();
+    await settle();
+
+    expect(toCamille).toContain(`read ${created.data}`);
+    expect(toSacha).not.toContain(`read ${created.data}`);
   });
 });

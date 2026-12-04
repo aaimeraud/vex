@@ -1,4 +1,5 @@
 -- Realtime: the tables the clients listen to are in the publication.
+-- conversation_reads joins it with GDEV-99, for the live "Lu".
 begin;
 create extension if not exists pgtap with schema extensions;
 
@@ -8,8 +9,8 @@ select is(
   array(select tablename::text from pg_publication_tables
         where pubname = 'supabase_realtime' and schemaname = 'public'
         order by tablename),
-  array['conversations', 'messages'],
-  'conversations and messages are published to Realtime'
+  array['conversation_reads', 'conversations', 'messages'],
+  'conversations, messages and read rows are published to Realtime'
 );
 
 -- Postgres Changes runs each row through the subscriber's RLS: both tables
