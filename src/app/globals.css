@@ -1,0 +1,288 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Design tokens of Vex. Every style value of the app comes from here:
+ * see content/docs/design-system.mdx for the list and how to add a token.
+ *
+ * 1. Raw tokens (:root): CSS variables, redefined for the dark theme.
+ * 2. Theme (@theme): the same tokens exposed as Tailwind utilities.
+ */
+
+/* The theme follows the system, never a toggle. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/* ---------------------------------------------------------------------------
+ * 1. Raw tokens
+ * ------------------------------------------------------------------------- */
+
+:root {
+  /* Palette references: cream, sand, yellow, red, navy, plum, night. */
+  --palette-cream: #f3ece0;
+  --palette-sand: #efe2cc;
+  --palette-yellow: #ffd23f;
+  --palette-red: #e2452f;
+  --palette-navy: #1a2440;
+  --palette-plum: #5e2a46;
+  --palette-night: #10131f;
+  --palette-ink-black: #0a0c14;
+  /* Deeper plum for the evening accent, and light inks for the dark theme. */
+  --palette-plum-deep: #7a3a5c;
+  --palette-red-light: #ee8a76;
+  --palette-navy-light: #93a2d6;
+  --palette-plum-light: #c990ac;
+
+  /* Page behind the glass panels. */
+  --page: var(--palette-sand);
+
+  /* shadcn colours (light). */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+
+  /* Inks of the four moments of the day (light): solid ground, dither dots,
+     accent for buttons, unread dots and the typing mark. */
+  --ink-matin-solid: var(--palette-red);
+  --ink-matin-dots: var(--palette-cream);
+  --ink-matin-accent: var(--palette-red);
+  --ink-journee-solid: var(--palette-navy);
+  --ink-journee-dots: var(--palette-cream);
+  --ink-journee-accent: var(--palette-navy);
+  --ink-soir-solid: var(--palette-plum);
+  --ink-soir-dots: var(--palette-cream);
+  --ink-soir-accent: var(--palette-plum-deep);
+  --ink-nuit-solid: var(--palette-navy);
+  --ink-nuit-dots: var(--palette-yellow);
+  --ink-nuit-accent: var(--palette-navy);
+  /* Text on an accent ground. */
+  --ink-on-accent: oklch(1 0 0);
+
+  /* Radii. */
+  --radius: 0.625rem;
+
+  /* Glass: blur, veil (tint over the bouquet), edge and top highlight. */
+  --glass-blur: 24px;
+  --glass-blur-soft: 16px;
+  --glass-veil: oklch(0 0 0 / 15%);
+  --glass-veil-light: oklch(1 0 0 / 60%);
+  --glass-edge: oklch(1 0 0 / 20%);
+  --glass-highlight: oklch(1 0 0 / 20%);
+  --glass-shadow: 0 20px 50px -20px oklch(0 0 0 / 50%);
+
+  /* Motion: durations and curves. */
+  --duration-hover: 300ms;
+  --duration-fade: 900ms;
+  --duration-word: 520ms;
+  --duration-word-stagger: 28ms;
+  --duration-dither-blink: 1.2s;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: var(--palette-ink-black);
+
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary-foreground: oklch(0.985 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
+
+    /* Dark: near-black ground, dots and accent in a light version of the ink. */
+    --ink-matin-solid: var(--palette-night);
+    --ink-matin-dots: var(--palette-red-light);
+    --ink-matin-accent: var(--palette-red-light);
+    --ink-journee-solid: var(--palette-night);
+    --ink-journee-dots: var(--palette-navy-light);
+    --ink-journee-accent: var(--palette-navy-light);
+    --ink-soir-solid: var(--palette-night);
+    --ink-soir-dots: var(--palette-plum-light);
+    --ink-soir-accent: var(--palette-plum-light);
+    --ink-nuit-solid: var(--palette-night);
+    --ink-nuit-dots: var(--palette-yellow);
+    --ink-nuit-accent: var(--palette-yellow);
+    --ink-on-accent: var(--palette-night);
+
+    --glass-veil: oklch(0 0 0 / 30%);
+    --glass-veil-light: oklch(0.145 0 0 / 60%);
+    --glass-edge: oklch(1 0 0 / 10%);
+  }
+}
+
+/* Current ink: <html data-moment="…"> is set before the first paint
+   (src/lib/moment.ts). "journee" is the fallback without JavaScript. */
+:root,
+[data-moment="journee"] {
+  --ink-solid: var(--ink-journee-solid);
+  --ink-dots: var(--ink-journee-dots);
+  --ink-accent: var(--ink-journee-accent);
+}
+[data-moment="matin"] {
+  --ink-solid: var(--ink-matin-solid);
+  --ink-dots: var(--ink-matin-dots);
+  --ink-accent: var(--ink-matin-accent);
+}
+[data-moment="soir"] {
+  --ink-solid: var(--ink-soir-solid);
+  --ink-dots: var(--ink-soir-dots);
+  --ink-accent: var(--ink-soir-accent);
+}
+[data-moment="nuit"] {
+  --ink-solid: var(--ink-nuit-solid);
+  --ink-dots: var(--ink-nuit-dots);
+  --ink-accent: var(--ink-nuit-accent);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. Theme: tokens as Tailwind utilities
+ * ------------------------------------------------------------------------- */
+
+/* `inline`: these refer to variables that change with the theme or the
+   moment, so the utility must read the variable, not its value at build. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* bg-page, bg-ink, text-ink-accent, text-on-accent… */
+  --color-page: var(--page);
+  --color-ink: var(--ink-solid);
+  --color-ink-dots: var(--ink-dots);
+  --color-ink-accent: var(--ink-accent);
+  --color-on-accent: var(--ink-on-accent);
+  --color-glass-veil: var(--glass-veil);
+  --color-glass-veil-light: var(--glass-veil-light);
+  --color-glass-edge: var(--glass-edge);
+
+  /* rounded-sm … rounded-4xl, all derived from --radius. */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* font-sans, font-mono, font-serif: Geist (src/app/layout.tsx). */
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-geist-serif);
+  --font-heading: var(--font-serif);
+
+  /* backdrop-blur-glass, backdrop-blur-glass-soft. */
+  --blur-glass: var(--glass-blur);
+  --blur-glass-soft: var(--glass-blur-soft);
+
+  /* shadow-glass. */
+  --shadow-glass: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+}
+
+@theme {
+  /* Spacing: Tailwind's 0.25rem scale, plus the gap around glass panels
+     (p-panel, m-panel, gap-panel). */
+  --spacing: 0.25rem;
+  --spacing-panel: 0.5rem;
+
+  /* Type scale on top of Tailwind's: small meta text and the greeting. */
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.25rem;
+  --text-greeting: 1.75rem;
+  --text-greeting--line-height: 1.2;
+  --text-greeting-lg: 2.5rem;
+  --text-greeting-lg--line-height: 1.15;
+
+  /* ease-reveal: ease-in only, so things settle in softly. */
+  --ease-reveal: cubic-bezier(0.42, 0, 1, 1);
+}
+
+/* ---------------------------------------------------------------------------
+ * Base
+ * ------------------------------------------------------------------------- */
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-page text-foreground;
+  }
+  /* Tailwind v4 dropped the pointer cursor on buttons: bring it back. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  summary,
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+}
