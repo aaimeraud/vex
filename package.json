@@ -11,13 +11,15 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:db": "supabase test db",
-    "admin": "node --conditions=react-server --env-file-if-exists=.env.local scripts/admin.ts"
+    "admin": "node --conditions=react-server --env-file-if-exists=.env.local scripts/admin.ts",
+    "db:types": "supabase gen types typescript --local --schema public > src/lib/supabase/database.types.ts"
   },
   "packageManager": "pnpm@12.14.0",
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@mdx-js/react": "^3.1.1",
     "@next/mdx": "16.4.6",
+    "@shadcn/react": "0.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "class-variance-authority": "^0.7.1",
