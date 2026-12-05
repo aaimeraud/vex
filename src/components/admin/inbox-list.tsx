@@ -7,6 +7,7 @@ import { useState } from "react";
 import { TypingIndicator } from "@/components/conversations/typing-line";
 import { useTyper } from "@/components/conversations/typing-provider";
 import { UnreadDot } from "@/components/conversations/unread-dot";
+import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 import { useDeviceNow } from "@/hooks/use-device-now";
 import { inboxSections, isResponder } from "@/lib/conversations/inbox";
@@ -115,7 +116,7 @@ function Section({
                   <span className={cn("truncate text-meta", row.unread ? "font-semibold" : "font-medium")}>
                     {row.title}
                   </span>
-                  {row.unread && <UnreadDot />}
+                  <RowSignal row={row} />
                   {hiddenRows && <RowLabel>{fr("masquée")}</RowLabel>}
                   {row.archived && <RowLabel>{fr("archivée")}</RowLabel>}
                   {/* The device's time zone: shown once hydrated. */}
@@ -137,10 +138,20 @@ function Section({
   );
 }
 
+/** While she types, her flickering grid in place of the unread dot. */
+function RowSignal({ row }: { row: InboxRow }) {
+  const typer = useTyper(row.id);
+  if (typer !== null) return <Avatar profile={typer} size="xs" variant="grid" />;
+  return row.unread ? <UnreadDot /> : null;
+}
+
 /** The last message, or "Camille écrit…" while she types. */
 function RowPreview({ row }: { row: InboxRow }) {
   const typer = useTyper(row.id);
-  if (typer !== null) return <TypingIndicator name={typer} className="text-meta text-ink-accent" />;
+  if (typer !== null) {
+    // The grid already flickers beside the title.
+    return <TypingIndicator typer={typer} grid={false} className="text-meta text-ink-accent" />;
+  }
   return (
     <span className="truncate text-meta text-muted-foreground">
       {isResponder(row.lastMessageAuthorId, row.ownerId) && fr("Vous : ")}

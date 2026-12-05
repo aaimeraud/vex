@@ -189,7 +189,7 @@ function RowEnd({ conversation, now }: { conversation: ConversationSummary; now:
   const typer = useTyper(conversation.id);
   if (typer !== null) {
     // The signal wins over the title: the title truncates, not the name.
-    return <TypingIndicator name={typer} className="ml-auto shrink-0 text-meta text-ink-accent" />;
+    return <TypingIndicator typer={typer} className="ml-auto shrink-0 text-meta text-ink-accent" />;
   }
   return (
     <span className="ml-auto shrink-0 text-meta text-muted-foreground tabular-nums">

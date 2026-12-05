@@ -19,6 +19,7 @@ import {
   type TypingSignal,
   type TypingState,
 } from "@/lib/realtime/typing";
+import { UNKNOWN_PROFILE, type ParticipantProfile } from "@/lib/profile/profile";
 import { typingChannels } from "@/lib/realtime/typing-channels";
 
 // Realtime caps the channels of one connection (100 by default), the live
@@ -27,8 +28,8 @@ import { typingChannels } from "@/lib/realtime/typing-channels";
 const TYPING_CHANNELS_MAX = 50;
 
 type TypingContextValue = {
-  /** The display name of whoever types in the conversation, or null. */
-  typer: (conversationId: string) => string | null;
+  /** The profile of whoever types in the conversation, or null. */
+  typer: (conversationId: string) => ParticipantProfile | null;
   send: (conversationId: string, typing: boolean) => void;
 };
 
@@ -37,13 +38,13 @@ const TypingContext = createContext<TypingContextValue | null>(null);
 /** Joins the typing channels of the listed conversations, for the whole view. */
 export function TypingProvider({
   selfId,
-  names,
+  profiles,
   conversationIds,
   children,
 }: {
   selfId: string;
-  /** Display names by participant id, from the profiles. */
-  names: Readonly<Record<string, string>>;
+  /** Names and photos by participant id: the signal shows both. */
+  profiles: Readonly<Record<string, ParticipantProfile>>;
   /** Newest first, as the list shows them. */
   conversationIds: readonly string[];
   children: ReactNode;
@@ -102,18 +103,18 @@ export function TypingProvider({
     () => ({
       typer: (conversationId) => {
         const participantId = whoIsTyping(state, conversationId, now);
-        return participantId === null ? null : (names[participantId] ?? "");
+        return participantId === null ? null : (profiles[participantId] ?? UNKNOWN_PROFILE);
       },
       send,
     }),
-    [state, now, names, send],
+    [state, now, profiles, send],
   );
 
   return <TypingContext value={value}>{children}</TypingContext>;
 }
 
-/** Who types in the conversation: a display name ("" if unknown), or null. */
-export function useTyper(conversationId: string): string | null {
+/** Who types in the conversation (a nameless profile if unknown), or null. */
+export function useTyper(conversationId: string): ParticipantProfile | null {
   return useContext(TypingContext)?.typer(conversationId) ?? null;
 }
 

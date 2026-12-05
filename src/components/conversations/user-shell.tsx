@@ -16,22 +16,22 @@ export function UserShell({
   conversations,
   me,
   selfId,
-  names,
+  profiles,
   children,
 }: {
   conversations: ConversationSummary[];
   /** The signed-in user: her photo and name open her settings. */
   me: ParticipantProfile;
   selfId: string;
-  /** Display names by participant id, for "Léo écrit…". */
-  names: Readonly<Record<string, string>>;
+  /** Names and photos by participant id, for "Léo écrit…". */
+  profiles: Readonly<Record<string, ParticipantProfile>>;
   children: ReactNode;
 }) {
   // "c" in a conversation: the bouquet is veiled for reading.
   const inConversation = useSelectedLayoutSegment() === "c";
 
   return (
-    <TypingProvider selfId={selfId} names={names} conversationIds={conversations.map((c) => c.id)}>
+    <TypingProvider selfId={selfId} profiles={profiles} conversationIds={conversations.map((c) => c.id)}>
       <SidebarProvider className="h-svh overflow-hidden">
         <LiveRefresh home="/" />
         <ConversationList conversations={conversations} me={me} />

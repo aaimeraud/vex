@@ -25,13 +25,16 @@ export type DitherProps = {
   tones?: ToneColors;
   /** The layers sway a little. Always off with prefers-reduced-motion. */
   motion?: boolean;
+  /** CSS pixels per dithered pixel: 1 keeps a small avatar's face readable. */
+  cell?: number;
 };
 
 const DEFAULT_TONES: ToneColors = { solid: "var(--ink-dots)", dots: "var(--ink-solid)" };
 
-// One dithered pixel covers 2 × 2 CSS pixels: the dots stay visible on a
-// retina screen and the per-frame loop has four times fewer pixels.
-const CELL = 2;
+// By default one dithered pixel covers 2 × 2 CSS pixels: the dots stay
+// visible on a retina screen and the per-frame loop has four times fewer
+// pixels.
+const DEFAULT_CELL = 2;
 // 30 frames a second: a smooth sway that stays light on a phone.
 const FRAME_MS = 1000 / 30;
 // Each layer starts its sway at a different point of the cycle, so the
@@ -47,7 +50,7 @@ const DEFAULT_SWAY_MS = 12_600;
  * A two-tone dithered picture (Bayer 4 × 4) drawn on a canvas, decoration
  * only (aria-hidden). See content/docs/design-system.mdx, « Bouquet tramé ».
  */
-export function Dither({ layers, tones = DEFAULT_TONES, motion = true }: DitherProps) {
+export function Dither({ layers, tones = DEFAULT_TONES, motion = true, cell = DEFAULT_CELL }: DitherProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { solid, dots } = tones;
 
@@ -76,6 +79,9 @@ export function Dither({ layers, tones = DEFAULT_TONES, motion = true }: DitherP
 
     const images = layers.map((layer) => {
       const image = new Image();
+      // Photos come from Storage, another origin: without CORS the canvas
+      // is tainted and getImageData throws.
+      image.crossOrigin = "anonymous";
       image.src = layer.src;
       return image;
     });
@@ -86,8 +92,8 @@ export function Dither({ layers, tones = DEFAULT_TONES, motion = true }: DitherP
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      cols = Math.max(1, Math.ceil(rect.width / CELL));
-      rows = Math.max(1, Math.ceil(rect.height / CELL));
+      cols = Math.max(1, Math.ceil(rect.width / cell));
+      rows = Math.max(1, Math.ceil(rect.height / cell));
       canvas.width = source.width = cols;
       canvas.height = source.height = rows;
       output = ctx.createImageData(cols, rows);
@@ -178,7 +184,7 @@ export function Dither({ layers, tones = DEFAULT_TONES, motion = true }: DitherP
       darkTheme.removeEventListener("change", restyle);
       reducedMotion.removeEventListener("change", start);
     };
-  }, [layers, solid, dots, motion]);
+  }, [layers, solid, dots, motion, cell]);
 
   return (
     <canvas

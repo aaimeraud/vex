@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ConversationView } from "@/components/conversations/conversation-view";
 import { currentParticipant } from "@/lib/auth/session";
 import { readReceiptFor } from "@/lib/conversations/read-receipt";
-import { PROFILE_COLUMNS, profileOf } from "@/lib/profile/profile";
+import { PROFILE_COLUMNS, profileOf, UNKNOWN_PROFILE } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -55,8 +55,7 @@ export default async function ConversationPage({ params }: PageProps<"/c/[id]">)
     createdAt: m.created_at,
     editedAt: m.edited_at,
     mine: m.author_id === participant.id,
-    authorName: authors.get(m.author_id)?.name ?? "",
-    authorAvatarUrl: authors.get(m.author_id)?.avatarUrl ?? null,
+    author: authors.get(m.author_id) ?? UNKNOWN_PROFILE,
   }));
 
   return (

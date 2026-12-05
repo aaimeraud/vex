@@ -121,7 +121,8 @@
   --duration-word: 520ms;
   --duration-word-stagger: 28ms;
   --duration-dither-blink: 1.2s;
-  --duration-typing-pulse: 1.6s;
+  /* How far a square of the « écrit… » grid dims while it flickers. */
+  --dither-blink-dim: 0.25;
   /* One full sway of the bouquet's flowers. */
   --duration-bouquet-sway: 12.6s;
 }
@@ -296,6 +297,17 @@
   --ease-reveal: cubic-bezier(0.42, 0, 1, 1);
   /* ease-hover: quick start, soft landing, for hover and press feedback. */
   --ease-hover: cubic-bezier(0.25, 0.1, 0.25, 1);
+
+  /* animate-dither-blink: a square of the « écrit… » grid dims, then comes
+     back, in two hard steps like a pixel. Each square starts at its own
+     delay (FlickerGrid), so the grid shimmers. */
+  --animate-dither-blink: dither-blink var(--duration-dither-blink) step-end infinite;
+
+  @keyframes dither-blink {
+    50% {
+      opacity: var(--dither-blink-dim);
+    }
+  }
 }
 
 /* ---------------------------------------------------------------------------

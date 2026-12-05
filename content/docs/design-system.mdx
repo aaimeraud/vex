@@ -41,7 +41,7 @@ Chaque moment définit trois tokens, `--ink-<moment>-solid`, `-dots` et `-accent
 | -- | -- |
 | `bg-ink` | fond plein du bouquet tramé |
 | `bg-ink-dots` | points de la trame |
-| `bg-ink-accent`, `text-ink-accent` | boutons, pastilles, indicateur de frappe |
+| `bg-ink-accent`, `text-ink-accent` | boutons, pastilles |
 | `text-on-accent` | texte sur un fond `ink-accent` |
 
 ```tsx
@@ -117,6 +117,35 @@ Derrière les panneaux, un bouquet de fleurs est dessiné en **tramage** : chaqu
 
 **Si c’est trop lourd sur un téléphone** : passer `motion={false}` (bouquet fixe, une seule image calculée) et remplacer `backdrop-blur-glass-soft` par `backdrop-blur-xs` dans `PanelBouquet`.
 
+## Avatars
+
+Chaque participant a un avatar, tiré de son profil (`ParticipantProfile` : prénom et photo). Il est décoratif (`aria-hidden`) : le prénom est toujours écrit à côté.
+
+| Variante | Rendu | Où |
+| -- | -- | -- |
+| `dithered` (par défaut) | la photo tramée dans les deux encres du moment, dans un cercle ; sans photo, l’initiale | messages, pied de la liste, réglages |
+| `grid` | la photo (ou l’initiale) réduite à 8 × 8 carrés qui scintillent | le signal « écrit… » |
+
+| Taille | Classe | Usage |
+| -- | -- | -- |
+| `xs` | `size-4` | grille seulement : trop petit pour une initiale lisible |
+| `sm` | `size-6` | à côté d’un message |
+| `md` | `size-7` | pied de la liste |
+| `lg` | `size-20` | réglages du profil |
+
+```tsx
+<Avatar profile={message.author} size="sm" />
+<Avatar profile={typer} size="xs" variant="grid" />
+```
+
+- La photo passe par le même `<Dither>` que le bouquet, avec `cell={1}` (un point par pixel CSS) et sans mouvement. Les zones sombres prennent l’encre pleine, les claires les points : un visage se lit comme une gravure.
+- La grille est calculée par `ditherMask` (`src/lib/dither.ts`) sur une image de 8 × 8 pixels. Chaque carré clignote avec `animate-dither-blink`, décalé selon son rang dans la matrice de Bayer : deux voisins ne s’éteignent jamais ensemble.
+- Avant que la photo soit lue, la grille montre le motif de Bayer lui-même. Si la photo ne charge pas, ce motif reste et l’erreur est loguée.
+- Avec `prefers-reduced-motion`, les carrés restent fixes (`motion-safe:`).
+- Les photos viennent de Supabase Storage, une autre origine : l’image est chargée avec `crossOrigin="anonymous"` pour que le canvas reste lisible ([CORS et canvas](https://developer.mozilla.org/fr/docs/Web/HTML/How_to/CORS_enabled_image)).
+
+Dans la liste de l’admin, la grille remplace le point « non lu » tant que la personne écrit. Dans une conversation, elle précède « Camille écrit… ».
+
 ## Animations
 
 | Token | Valeur | Rôle |
@@ -125,8 +154,8 @@ Derrière les panneaux, un bouquet de fleurs est dessiné en **tramage** : chaqu
 | `--duration-fade` | 900 ms | fondu d’un en-tête de réponse |
 | `--duration-word` | 520 ms | fondu d’un mot |
 | `--duration-word-stagger` | 28 ms | écart entre deux mots |
-| `--duration-dither-blink` | 1,2 s | scintillement de l’avatar tramé |
-| `--duration-typing-pulse` | 1,6 s | pulsation du point « écrit… » |
+| `--duration-dither-blink` | 1,2 s | un battement de la grille « écrit… » (classe `animate-dither-blink`) |
+| `--dither-blink-dim` | 0,25 | opacité d’un carré éteint de la grille « écrit… » |
 | `--duration-bouquet-sway` | 12,6 s | un balancement complet des fleurs du bouquet |
 | `--ease-reveal` | `ease-reveal` | courbe d’entrée douce |
 | `--ease-hover` | `ease-hover` | courbe du survol et de l’appui |

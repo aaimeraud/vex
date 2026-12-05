@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { currentParticipant } from "@/lib/auth/session";
 import { turnOf } from "@/lib/conversations/inbox";
-import { namesOf, participantProfiles } from "@/lib/conversations/names";
+import { participantProfiles } from "@/lib/conversations/names";
 import { previewOf } from "@/lib/conversations/preview";
 import { UNKNOWN_PROFILE } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -57,7 +57,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
     <AdminShell
       selfId={participant.id}
       me={profiles[participant.id] ?? UNKNOWN_PROFILE}
-      names={namesOf(profiles)}
+      profiles={profiles}
       memories={
         memories.error === null
           ? Object.fromEntries(
