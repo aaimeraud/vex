@@ -1,9 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 
 import { useLock } from "@/components/lock/lock-provider";
+import { NotificationsSection } from "@/components/push/notifications-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -24,19 +25,27 @@ import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
 
 import { Avatar } from "./avatar";
+import { IDLE, Section, StatusLine, type Status } from "./settings-section";
 
-// Each part (photo, name, password) saves on its own and reports below
-// itself: one failure never blocks or hides the other two.
-
-type Status = { kind: "idle" } | { kind: "saving" } | { kind: "done"; message: string } | { kind: "error"; message: string };
-
-const IDLE: Status = { kind: "idle" };
+// Each part (photo, name, password, lock, notifications) saves on its own
+// and reports below itself: one failure never blocks or hides the others.
 
 // What the file picker offers; checkAvatarFile has the last word.
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
 
-/** The trigger (photo and name) and the panel it opens. */
-export function ProfileSettings({ me, className }: { me: ParticipantProfile; className?: string }) {
+/**
+ * The trigger (photo and name) and the panel it opens. `notifications`:
+ * the responder's « Notifications » section, the only one who receives any.
+ */
+export function ProfileSettings({
+  me,
+  notifications = false,
+  className,
+}: {
+  me: ParticipantProfile;
+  notifications?: boolean;
+  className?: string;
+}) {
   return (
     <Sheet>
       <SheetTrigger
@@ -58,33 +67,10 @@ export function ProfileSettings({ me, className }: { me: ParticipantProfile; cla
           <NameSection name={me.name} />
           <PasswordSection />
           <LockSection />
+          {notifications && <NotificationsSection />}
         </div>
       </SheetContent>
     </Sheet>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h3 className="font-mono text-meta tracking-widest text-muted-foreground uppercase">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-function StatusLine({ status }: { status: Status }) {
-  if (status.kind === "error") {
-    return (
-      <p role="alert" className="text-meta text-destructive">
-        {status.message}
-      </p>
-    );
-  }
-  return (
-    <p role="status" className="text-meta text-muted-foreground">
-      {status.kind === "done" ? status.message : status.kind === "saving" ? fr("Enregistrement…") : ""}
-    </p>
   );
 }
 
