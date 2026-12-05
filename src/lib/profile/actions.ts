@@ -1,10 +1,8 @@
 "use server";
 
-import { createClient as createStatelessClient } from "@supabase/supabase-js";
-
 import { translateAuthError } from "@/lib/auth/errors";
+import { withPasswordCheck } from "@/lib/auth/password-check";
 import { currentParticipant } from "@/lib/auth/session";
-import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 
@@ -119,21 +117,12 @@ export async function changePassword(current: string, next: string): Promise<Pro
     return { ok: false, error: SESSION_EXPIRED };
   }
 
-  const checker = createStatelessClient(supabaseUrl(), supabasePublishableKey(), {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const check = await checker.auth.signInWithPassword({ email, password: current });
-  if (check.error !== null) {
-    if (check.error.code === "invalid_credentials") {
-      return { ok: false, error: fr("Le mot de passe actuel n'est pas le bon.") };
-    }
-    // A rate limit or a timeout says nothing about the password.
-    console.error("changePassword: check failed", check.error.code ?? check.error.message);
-    return { ok: false, error: translateAuthError(check.error.code) };
+  const check = await withPasswordCheck(email, current, async () => undefined);
+  if (!check.ok) {
+    // The panel has two password fields: say which one was wrong.
+    const error = check.wrongPassword ? fr("Le mot de passe actuel n'est pas le bon.") : check.error;
+    return { ok: false, error };
   }
-  // Only this check's session: the participant's own sessions stay open.
-  const revoke = await checker.auth.signOut({ scope: "local" });
-  if (revoke.error !== null) console.error("changePassword: check session not revoked", revoke.error.message);
 
   const { error } = await supabase.auth.updateUser({ password: next });
   if (error !== null) {
