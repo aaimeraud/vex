@@ -59,6 +59,20 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"lock_codes": {
+                  Row: {
+                    "code_hash": string,"failed_attempts": number,"last_attempt_at": string | null,"participant_id": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"failed_attempts"?: number,"last_attempt_at"?: string | null,"participant_id": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "code_hash"?: string,"failed_attempts"?: number,"last_attempt_at"?: string | null,"participant_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"memories": {
                   Row: {
                     "content": string,"updated_at": string,"user_id": string
@@ -145,11 +159,31 @@ isOneToOne: false
 "create_conversation":
 { Args: { "body": string,"title": string }; Returns: string
                            },
+"has_lock_code":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "mark_conversation_read":
 { Args: { "conversation_id": string }; Returns: undefined
                            },
+"record_lock_password_failure":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"remove_lock_code":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"reset_lock_attempts":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"set_lock_code":
+{ Args: { "code": string }; Returns: undefined
+                           },
 "unread":
 { Args: { "conversation": Omit<Database["public"]['Tables']["conversations"]['Row'], Database["public"]['Tables']["conversations"]['ComputedFields']> }; Returns: boolean
+                           },
+"verify_lock_code":
+{ Args: { "code": string }; Returns: {
+              "attempts_left": number,"status": string
+            }[]
                            }
           }
           Enums: {
