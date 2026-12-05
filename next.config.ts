@@ -1,10 +1,18 @@
 import createMDX from "@next/mdx";
 import type { NextConfig } from "next";
 
+import { securityHeaders } from "./src/lib/security/headers";
+import { supabaseUrl } from "./src/lib/supabase/env";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
+      {
+        // Every route: see content/docs/securite.mdx.
+        source: "/:path*",
+        headers: securityHeaders({ supabaseUrl: supabaseUrl(), development: process.env.NODE_ENV === "development" }),
+      },
       {
         // The service worker: never cached, so an update reaches every
         // phone on its next visit, and limited to same-origin scripts.

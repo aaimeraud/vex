@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import nextConfig from "../../../next.config";
 import { config } from "../../proxy";
@@ -26,6 +26,14 @@ describe("installing without a session", () => {
 });
 
 describe("sw.js headers", () => {
+  // The security headers of every route need it.
+  beforeAll(() => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abcd.supabase.co");
+  });
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("is never cached, typed as JavaScript and limited to its origin", async () => {
     const rules = (await nextConfig.headers?.()) ?? [];
     const sw = rules.find((rule) => rule.source === "/sw.js");
