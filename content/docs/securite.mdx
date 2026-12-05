@@ -1,0 +1,93 @@
+export const metadata = {
+  title: "Sécurité",
+  description: "Les protections que Vex ajoute (limite d’écriture, CSP, en-têtes, règle WAF), pourquoi, et ce que Supabase, Vercel et Next.js couvrent déjà.",
+};
+
+# Sécurité
+
+Vex garde deux personnes et leurs conversations. Ses protections viennent en deux couches : celles que Supabase, Vercel et Next.js donnent par défaut, et celles que Vex ajoute par-dessus. Les exemples suivent Camille (utilisatrice) et Léo (répondant).
+
+## Ce que les défauts couvrent déjà
+
+- **Supabase**
+  - Chaque table est protégée par [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) (Row Level Security : des règles de lecture et d’écriture ligne par ligne, vérifiées par PostgreSQL avec le [JWT](https://supabase.com/docs/guides/auth/jwts) de la personne connectée, le jeton signé que Supabase lui remet à la connexion). Camille ne voit que ses conversations, quoi que le navigateur envoie.
+  - L’Auth limite le nombre de connexions et d’e-mails par adresse IP ([limites de l’Auth](https://supabase.com/docs/guides/auth/rate-limits)).
+- **Vercel**
+  - Tout passe en HTTPS, avec l’en-tête HSTS (le navigateur refuse ensuite le HTTP pour ce site). Vex ne le redéfinit pas, et n’ajoute pas `preload`.
+  - Une protection contre les attaques par déni de service s’applique à tout le trafic ([Vercel Firewall](https://vercel.com/docs/vercel-firewall)).
+- **Next.js**
+  - React échappe le texte qu’il affiche ; les messages passent par le rendu Markdown, qui n’exécute pas de HTML (voir [Rendu Markdown](./rendu-markdown)).
+  - Les [Server Actions](https://nextjs.org/docs/app/guides/data-security) (les fonctions serveur que les formulaires de Vex appellent, en `POST`) n’acceptent que les requêtes venues du site lui-même : elles comparent l’en-tête `Origin` à l’hôte.
+- **Vex lui-même**
+  - Chaque Server Action revérifie la session et valide ses entrées (voir [Conventions de code](./conventions)).
+  - La clé `service_role`, qui passe outre RLS, n’est lue que dans des modules [`server-only`](https://nextjs.org/docs/app/getting-started/server-and-client-components#preventing-environment-poisoning) : importer l’un d’eux dans du code du navigateur fait échouer la compilation.
+
+## La limite d’écriture
+
+**Ce qu’elle fait** : un participant écrit au plus **30 fois par minute**, nouveaux messages et modifications comptés ensemble. La 31ᵉ écriture est refusée, et l’app affiche « Trop de messages, réessaie dans un instant ».
+
+**Pourquoi** : RLS dit *qui* peut écrire, pas *combien*. Un script, ou une touche restée enfoncée, pourrait remplir une conversation de milliers de messages, et autant de notifications. Une personne qui écrit vite n’atteint jamais 30 messages en une minute.
+
+**Comment** (migration `20261205120000_limit_message_writes.sql`) :
+
+- Un [trigger](https://www.postgresql.org/docs/current/plpgsql-trigger.html) `BEFORE INSERT` (une fonction que PostgreSQL lance avant chaque insertion) sur `messages` compte les nouveaux messages. Le même trigger sur `message_versions` compte les modifications, puisque chaque modification y garde l’ancien texte.
+- Le journal `private.message_writes` garde une ligne par écriture de la dernière minute. Il est dans le schéma `private`, hors de l’API, sans aucun droit pour les participants. À chaque écriture, les lignes de plus d’une minute de ce participant sont effacées : le journal garde au plus une trentaine de lignes par participant.
+- Un index sur `(participant_id, written_at)` garde le comptage rapide.
+- Un [verrou consultatif](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS) par participant (`pg_advisory_xact_lock`, un verrou que PostgreSQL garde jusqu’à la fin de la transaction) fait passer ses écritures une à une : deux envois simultanés ne peuvent pas compter tous les deux comme le 30ᵉ.
+- Le refus a un code d’erreur propre à Vex, `VX429`, que les Server Actions traduisent en français.
+- Une écriture faite avec la clé `service_role` (le script d’administration) n’est pas comptée.
+
+Testé par `supabase/tests/database/write_limit.test.sql` ([pgTAP](https://pgtap.org/), des tests écrits en SQL) et `src/lib/conversations/write-limit.int.test.ts` (le message en français).
+
+## La CSP
+
+La [Content Security Policy](https://developer.mozilla.org/fr/docs/Web/HTTP/Guides/CSP) dit au navigateur d’où la page a le droit de charger du code, des images et des connexions. Si un jour du HTML injecté passait malgré tout, il ne pourrait ni charger un script d’ailleurs ni envoyer les conversations à un autre serveur.
+
+Elle est construite par `src/lib/security/headers.ts` et posée sur toutes les routes par `next.config.ts` :
+
+| Directive | Valeur | Pourquoi |
+| -- | -- | -- |
+| `default-src` | `'self'` | par défaut, seulement le site lui-même |
+| `script-src`, `style-src` | `'self' 'unsafe-inline'` | Next.js insère ses propres scripts de démarrage dans la page ; un *nonce* (une valeur unique par réponse) rendrait chaque page dynamique |
+| `img-src` | `'self' data: blob:` et `/storage/v1/` de Supabase | les photos de profil viennent du Storage de Supabase |
+| `connect-src` | `'self'`, Supabase en `https` et `wss` | l’API, l’Auth et le temps réel (WebSocket) |
+| `worker-src`, `manifest-src` | `'self'` | le service worker et le manifeste de l’app |
+| `object-src` | `'none'` | aucun plugin |
+| `base-uri`, `form-action` | `'self'` | une balise `<base>` ou un formulaire ne peut pas viser un autre site |
+| `frame-ancestors` | `'none'` | Vex ne s’affiche dans le cadre d’aucun autre site |
+| `upgrade-insecure-requests` | | une adresse en `http` est chargée en `https` |
+
+- **En développement seulement** : `'unsafe-eval'` et `ws:` pour le rechargement à chaud de Next.js, et pas de `upgrade-insecure-requests`, car Supabase local est en `http`.
+- **En mode observation** : l’en-tête est `Content-Security-Policy-Report-Only`. Le navigateur signale chaque violation dans la console, mais ne bloque rien. Il n’y a pas d’adresse de rapport. Le passage en mode bloquant (`Content-Security-Policy`) se fait au ticket de recette (la vérification finale de la v1), avant d’ouvrir l’accès.
+- **Vérifié** en local : aucune violation dans la console sur `/login`, `/` et une conversation de la vue utilisatrice, `/admin` et une conversation de la vue admin, `/docs` et `/docs/notifications`.
+- **Le service worker** a sa propre CSP, bloquante (`default-src 'self'; script-src 'self'`, voir [PWA et service worker](./pwa)). Comme toutes les routes, `/sw.js` reçoit aussi la CSP d’observation ; le navigateur applique les deux. L’icône des notifications vient du site lui-même : elle n’a besoin de rien de plus.
+
+## Les autres en-têtes
+
+| En-tête | Valeur | Pourquoi |
+| -- | -- | -- |
+| `X-Content-Type-Options` | `nosniff` | le navigateur ne devine pas le type d’un fichier : un fichier texte ne devient pas un script |
+| `Referrer-Policy` | `no-referrer` | un lien vers un autre site ne lui donne pas l’adresse de la conversation |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Vex n’utilise ni caméra, ni micro, ni position : personne ne peut les demander en son nom |
+| `X-Frame-Options` | `DENY` | comme `frame-ancestors`, pour les navigateurs plus anciens |
+| `Cross-Origin-Opener-Policy` | `same-origin` | une fenêtre ouverte par un autre site ne peut pas manipuler celle de Vex |
+| `Cross-Origin-Resource-Policy` | `same-site` | un autre site ne peut pas intégrer les fichiers de Vex |
+
+`poweredByHeader: false` retire `X-Powered-By: Next.js` des réponses : inutile de dire quel framework tourne. Pas de `Cross-Origin-Embedder-Policy` : il bloquerait les photos du Storage sans rien protéger ici.
+
+## La règle WAF de Vercel
+
+Le [WAF](https://vercel.com/docs/vercel-firewall/vercel-waf) de Vercel (Web Application Firewall, un filtre devant l’app) reçoit une règle de limitation : **60 requêtes `POST` par 60 secondes et par adresse IP**, en mode **Log**. Elle note les dépassements sans rien bloquer.
+
+- **Pourquoi `POST`** : toutes les écritures de Vex sont des Server Actions, envoyées en `POST`. La navigation se fait en `GET` : la règle ne la gêne pas.
+- **Cibler les Server Actions** : c’est possible. Une règle combine des conditions, dont `Method` (égal à `POST`) et `Request Header` (l’en-tête `Next-Action`, que portent les Server Actions, existe). Le paramètre `Server Action Name` vise même une action par son nom (Next.js 15.5 ou plus). La page de connexion est elle-même une Server Action : elle reste couverte.
+- **Le plan Hobby** permet une seule règle de limitation par projet, avec l’adresse IP comme clé, et une fenêtre de 10 secondes à 10 minutes ([limites](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)).
+- **Qui la crée** : le propriétaire du projet, dans le tableau de bord Vercel (Firewall, puis Rules). Elle passe en mode bloquant au ticket de recette, comme la CSP.
+
+## Vérifier en production
+
+```bash
+curl -I https://<domaine-de-production>/login
+```
+
+La réponse doit montrer `Strict-Transport-Security` (posé par Vercel), `Content-Security-Policy-Report-Only` et les en-têtes ci-dessus, et aucun `X-Powered-By`.

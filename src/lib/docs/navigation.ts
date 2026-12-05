@@ -23,6 +23,7 @@ export const DOCS_NAV: readonly NavSection[] = [
       { slug: "rendu-markdown", title: "Rendu Markdown" },
       { slug: "deploiement", title: "Déploiement" },
       { slug: "pwa", title: "PWA et service worker" },
+      { slug: "securite", title: "Sécurité" },
     ],
   },
   {
