@@ -21,7 +21,7 @@ describe("contentSecurityPolicy", () => {
       "default-src": "'self'",
       "script-src": "'self' 'unsafe-inline'",
       "style-src": "'self' 'unsafe-inline'",
-      "img-src": "'self' data: blob: https://abcd.supabase.co",
+      "img-src": "'self' data: blob: https://abcd.supabase.co/storage/v1/",
       "connect-src": "'self' https://abcd.supabase.co wss://abcd.supabase.co",
       "worker-src": "'self'",
       "manifest-src": "'self'",

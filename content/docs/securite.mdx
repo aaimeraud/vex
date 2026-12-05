@@ -49,7 +49,7 @@ Elle est construite par `src/lib/security/headers.ts` et posée sur toutes les r
 | -- | -- | -- |
 | `default-src` | `'self'` | par défaut, seulement le site lui-même |
 | `script-src`, `style-src` | `'self' 'unsafe-inline'` | Next.js insère ses propres scripts de démarrage dans la page ; un *nonce* (une valeur unique par réponse) rendrait chaque page dynamique |
-| `img-src` | `'self' data: blob:` et Supabase | les photos de profil viennent du Storage de Supabase |
+| `img-src` | `'self' data: blob:` et `/storage/v1/` de Supabase | les photos de profil viennent du Storage de Supabase |
 | `connect-src` | `'self'`, Supabase en `https` et `wss` | l’API, l’Auth et le temps réel (WebSocket) |
 | `worker-src`, `manifest-src` | `'self'` | le service worker et le manifeste de l’app |
 | `object-src` | `'none'` | aucun plugin |

@@ -26,8 +26,8 @@ export function contentSecurityPolicy({ supabaseUrl, development }: HeaderSettin
     ["default-src", "'self'"],
     ["script-src", "'self'", "'unsafe-inline'", ...(development ? ["'unsafe-eval'"] : [])],
     ["style-src", "'self'", "'unsafe-inline'"],
-    // Photos come from Storage; data: and blob: for resized previews.
-    ["img-src", "'self'", "data:", "blob:", supabase.origin],
+    // Photos come from Storage (its path only); data: and blob: for resized previews.
+    ["img-src", "'self'", "data:", "blob:", `${supabase.origin}/storage/v1/`],
     ["connect-src", "'self'", supabase.origin, realtime, ...(development ? ["ws:"] : [])],
     ["worker-src", "'self'"],
     ["manifest-src", "'self'"],
