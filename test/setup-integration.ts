@@ -10,6 +10,8 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = env.serviceRoleKey;
 
 // Server Actions read the session from `cookies()`. Outside a request, the
 // in-memory cookie jar plays the browser's part.
+// The request's host gives notifications their absolute links.
 vi.mock("next/headers", () => ({
   cookies: async () => cookieJar,
+  headers: async () => new Headers({ host: "vex.test", "x-forwarded-proto": "https" }),
 }));

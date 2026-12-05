@@ -2,6 +2,7 @@
 
 import type { Role } from "@/lib/auth/role";
 import { currentParticipant } from "@/lib/auth/session";
+import { notifyNewConversation, notifyNewMessage } from "@/lib/push/sender";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -49,6 +50,8 @@ export async function createConversation(body: string): Promise<ActionResult> {
   if (error !== null) {
     return failure("createConversation", error, FORBIDDEN);
   }
+  // After the save, and never failing: the message is there either way.
+  await notifyNewConversation(data);
   return { ok: true, id: data };
 }
 
@@ -288,6 +291,8 @@ async function addMessage(
     // so nobody learns that the conversation exists.
     return failure(logLabel, error, NOT_FOUND);
   }
+  // Only the user's messages notify the responder; this never fails.
+  if (role === "user") await notifyNewMessage(data.id);
   return { ok: true, id: data.id };
 }
 

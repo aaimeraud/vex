@@ -9,6 +9,8 @@ import { GlassPanel } from "@/components/glass-panel";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LockButton } from "@/components/lock/lock-button";
 import { ProfileSettings } from "@/components/profile/profile-settings";
+import { PushOnLaunch } from "@/components/push/push-on-launch";
+import { inboxSections } from "@/lib/conversations/inbox";
 import type { ParticipantProfile } from "@/lib/profile/profile";
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
@@ -53,6 +55,7 @@ export function AdminShell({
       <MemoryProvider memories={memories} subjectId={conversationOpen ? ownerId : undefined}>
         <div className="flex h-svh gap-panel overflow-hidden p-panel pt-[max(var(--spacing-panel),env(safe-area-inset-top))]">
           <LiveRefresh home="/admin" />
+          <PushOnLaunch toAnswer={inboxSections(rows).toAnswer.length} />
           <GlassPanel
             className={cn(PANEL, "w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
           >
@@ -68,7 +71,7 @@ export function AdminShell({
               <InboxList rows={rows} />
             </nav>
             <footer className="flex items-center justify-between gap-2 px-4 pb-4">
-              <ProfileSettings me={me} className="flex-1" />
+              <ProfileSettings me={me} notifications className="flex-1" />
               <SignOutButton />
             </footer>
           </GlassPanel>
