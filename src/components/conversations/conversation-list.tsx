@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { LockButton } from "@/components/lock/lock-button";
 import { ProfileSettings } from "@/components/profile/profile-settings";
 import { ListBouquet } from "@/components/dither/bouquet";
 import { Button } from "@/components/ui/button";
@@ -76,12 +77,15 @@ export function ConversationList({
       <SidebarHeader className="gap-5 px-4 pt-6 pb-2">
         <div className="flex items-center justify-between">
           <span className="px-1 font-serif text-greeting leading-none lowercase">vex</span>
-          {isMobile && (
-            <Button variant="ghost" size="icon-sm" onClick={close}>
-              <XIcon />
-              <span className="sr-only">{fr("Fermer la liste")}</span>
-            </Button>
-          )}
+          <div className="flex items-center gap-1">
+            <LockButton />
+            {isMobile && (
+              <Button variant="ghost" size="icon-sm" onClick={close}>
+                <XIcon />
+                <span className="sr-only">{fr("Fermer la liste")}</span>
+              </Button>
+            )}
+          </div>
         </div>
         <Button
           variant="outline"

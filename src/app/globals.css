@@ -123,6 +123,9 @@
   --duration-dither-blink: 1.2s;
   /* How far a square of the « écrit… » grid dims while it flickers. */
   --dither-blink-dim: 0.25;
+  /* The lock screen's dots shake after a wrong code: how long, how far. */
+  --duration-lock-shake: 420ms;
+  --lock-shake-distance: 0.5rem;
   /* One full sway of the bouquet's flowers. */
   --duration-bouquet-sway: 12.6s;
 }
@@ -306,6 +309,20 @@
   @keyframes dither-blink {
     50% {
       opacity: var(--dither-blink-dim);
+    }
+  }
+
+  /* animate-lock-shake: the code's dots say no, left and right, settling. */
+  --animate-lock-shake: lock-shake var(--duration-lock-shake) var(--ease-hover);
+
+  @keyframes lock-shake {
+    20%,
+    60% {
+      transform: translateX(calc(var(--lock-shake-distance) * -1));
+    }
+    40%,
+    80% {
+      transform: translateX(var(--lock-shake-distance));
     }
   }
 }
