@@ -11,7 +11,7 @@ Chaque participant a un profil : un prénom affiché et, s’il le veut, une pho
 
 En bas de la liste des conversations, Camille voit sa photo (ou son initiale) et son prénom. Un clic ouvre le panneau « Réglages » sur le côté. Léo a le même bouton en bas de la liste de la vue admin. À côté, l’icône de sortie déconnecte.
 
-Le panneau a trois parties : la photo, le prénom affiché et le mot de passe. Chaque partie s’enregistre seule et dit en dessous ce qui s’est passé (« Photo enregistrée. », ou l’erreur).
+Le panneau a quatre parties : la photo, le prénom affiché, le mot de passe et le code de [verrouillage](./verrouillage). Léo en a une cinquième, les [notifications](./notifications). Chaque partie s’enregistre seule et dit en dessous ce qui s’est passé (« Photo enregistrée. », ou l’erreur).
 
 ## La photo
 
@@ -53,7 +53,7 @@ Les autres sessions du participant restent ouvertes.
 
 - `src/lib/profile/profile.ts` : les règles partagées par le formulaire et le serveur (prénom, fichier, mot de passe, URL de la photo, initiale).
 - `src/lib/profile/actions.ts` : les [Server Actions](https://nextjs.org/docs/app/getting-started/mutating-data) `updateDisplayName`, `uploadAvatar`, `removeAvatar` et `changePassword`. Chacune revérifie la session.
-- `src/components/profile/profile-settings.tsx` : le bouton et le panneau.
+- `src/components/profile/profile-settings.tsx` : le bouton et le panneau ; `settings-section.tsx`, le titre de partie et la ligne d’état qu’elles partagent.
 - `src/lib/conversations/names.ts` : `participantProfiles()`, le prénom et la photo de chacun pour les vues.
 - `supabase/migrations/20261204190000_create_avatars_bucket.sql` : le bucket et ses policies.
 

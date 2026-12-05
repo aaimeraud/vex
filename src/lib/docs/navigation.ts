@@ -33,6 +33,7 @@ export const DOCS_NAV: readonly NavSection[] = [
       { slug: "memoire", title: "Mémoire" },
       { slug: "profil-et-reglages", title: "Profil et réglages" },
       { slug: "verrouillage", title: "Verrouillage" },
+      { slug: "notifications", title: "Notifications" },
     ],
   },
   {
