@@ -3,9 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { useLock } from "@/components/lock/lock-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { removeLockCode, setLockCode, type LockResult } from "@/lib/lock/actions";
+import { CODE_LENGTH, validateNewCode } from "@/lib/lock/lock";
+import { clearLock } from "@/lib/lock/storage";
 import { changePassword, removeAvatar, updateDisplayName, uploadAvatar, type ProfileResult } from "@/lib/profile/actions";
 import {
   checkAvatarFile,
@@ -53,6 +57,7 @@ export function ProfileSettings({ me, className }: { me: ParticipantProfile; cla
           <PhotoSection me={me} />
           <NameSection name={me.name} />
           <PasswordSection />
+          <LockSection />
         </div>
       </SheetContent>
     </Sheet>
@@ -264,5 +269,140 @@ function PasswordSection() {
       </form>
       <StatusLine status={status} />
     </Section>
+  );
+}
+
+function LockSection() {
+  const router = useRouter();
+  const { hasCode } = useLock();
+  const ids = { code: useId(), confirmation: useId(), password: useId() };
+  const [code, setCode] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [password, setPassword] = useState("");
+  const [status, setStatus] = useState<Status>(IDLE);
+  const saving = status.kind === "saving";
+
+  function reset() {
+    setCode("");
+    setConfirmation("");
+    setPassword("");
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const invalid = validateNewCode(code, confirmation);
+    if (invalid !== null) {
+      setStatus({ kind: "error", message: invalid });
+      return;
+    }
+    const done = hasCode ? fr("Code changé.") : fr("Code défini. Le cadenas verrouille Vex.");
+    if (await run(leavingIfSignedOut(() => setLockCode(code, confirmation, hasCode ? password : null)), done, setStatus)) {
+      reset();
+      router.refresh();
+    }
+  }
+
+  async function remove() {
+    if (password === "") {
+      setStatus({ kind: "error", message: fr("Ton mot de passe est demandé pour retirer le code.") });
+      return;
+    }
+    if (await run(leavingIfSignedOut(() => removeLockCode(password)), fr("Code retiré."), setStatus)) {
+      reset();
+      router.refresh();
+    }
+  }
+
+  return (
+    <Section title={fr("Verrouillage")}>
+      <p className="text-meta text-muted-foreground">
+        {fr(
+          "Un code à 4 chiffres cache Vex aux regards : au cadenas, ou après 5 minutes sans activité. Ta session reste ouverte derrière.",
+        )}
+      </p>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <CodeField id={ids.code} label={hasCode ? fr("Nouveau code") : fr("Code")} value={code} onChange={setCode} />
+          <CodeField id={ids.confirmation} label={fr("Encore une fois")} value={confirmation} onChange={setConfirmation} />
+        </div>
+        {hasCode && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={ids.password} className="text-meta">
+              {fr("Mot de passe du compte")}
+            </label>
+            <Input
+              id={ids.password}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              aria-describedby={`${ids.password}-hint`}
+            />
+            <p id={`${ids.password}-hint`} className="text-meta text-muted-foreground">
+              {fr("Demandé pour changer ou retirer le code.")}
+            </p>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" disabled={saving}>
+            {hasCode ? fr("Changer le code") : fr("Définir le code")}
+          </Button>
+          {hasCode && (
+            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={remove}>
+              {fr("Retirer le code")}
+            </Button>
+          )}
+        </div>
+      </form>
+      <StatusLine status={status} />
+    </Section>
+  );
+}
+
+/**
+ * Wraps a lock action: after a fifth wrong password the server has signed
+ * this device out, so the app leaves for the login page.
+ */
+function leavingIfSignedOut(action: () => Promise<LockResult>): () => Promise<LockResult> {
+  return async () => {
+    const result = await action();
+    if (!result.ok && result.signedOut === true) {
+      clearLock(Date.now());
+      // A full load: the layouts must see the session is gone.
+      window.location.replace("/login");
+    }
+    return result;
+  };
+}
+
+function CodeField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-meta">
+        {label}
+      </label>
+      <Input
+        id={id}
+        type="password"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        maxLength={CODE_LENGTH}
+        value={value}
+        // Digits only: anything else would be refused at the end anyway.
+        onChange={(event) => onChange(event.target.value.replace(/[^0-9]/g, ""))}
+        className="font-mono tracking-widest"
+      />
+    </div>
   );
 }
