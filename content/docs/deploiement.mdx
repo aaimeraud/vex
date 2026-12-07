@@ -29,6 +29,11 @@ Les valeurs ne sont jamais écrites dans le dépôt. En production, elles sont p
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | navigateur et serveur : la clé publique, limitée par la RLS | non |
 | `SUPABASE_SERVICE_ROLE_KEY` | serveur seulement : contourne la RLS (script admin, cron, envoi des notifications) | **oui** |
 | `CRON_SECRET` | serveur seulement : prouve que l’appel du cron vient de Vercel | **oui** |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | navigateur et serveur : la clé publique des notifications, donnée à l’abonnement | non |
+| `VAPID_PRIVATE_KEY` | serveur seulement : signe chaque notification | **oui** |
+| `VAPID_SUBJECT` | serveur seulement : l’adresse de contact donnée aux services de push (`https:` ou `mailto:`) | non |
+
+Les trois variables VAPID ont chacune une paire de clés par environnement (voir [Notifications](./notifications)). La clé publique est copiée dans le code au moment du build : après l’avoir ajoutée ou changée, il faut redéployer.
 
 Une variable préfixée par `NEXT_PUBLIC_` est copiée dans le code envoyé au navigateur : elle ne doit jamais contenir de secret.
 
@@ -40,14 +45,29 @@ Une migration (`supabase/migrations/*.sql`) s’applique **avant** le merge du c
 - Renommer ou supprimer une colonne : en deux temps. D’abord le code cesse de l’utiliser (un déploiement), ensuite la migration la retire.
 - Ne jamais modifier une migration déjà appliquée : en écrire une nouvelle.
 
-Pour appliquer les migrations au projet de production :
+Pour appliquer les migrations au projet de production, depuis le dossier du dépôt (celui qui contient `supabase/migrations`) :
 
 ```bash
 supabase link --project-ref <référence du projet>
-supabase db push
 ```
 
-`supabase db push` n’applique que les migrations absentes de la base. La référence du projet se lit dans le dashboard Supabase, et n’est pas écrite ici.
+```bash
+supabase migration list --remote
+```
+
+```bash
+supabase db push --remote --dry-run
+```
+
+```bash
+supabase db push --remote
+```
+
+- **`--remote` est obligatoire.** Depuis la version 3 du CLI Supabase, ces commandes visent la base locale par défaut, même quand le projet est lié.
+- **Le bon dossier compte.** Lancé ailleurs, le CLI ne trouve aucune migration : `migration list` montre un tableau vide et `db push` répond « Remote database is up to date » sans rien appliquer. Dans `migration list`, la colonne « Local » doit lister les migrations du dépôt.
+- **`migration list`** montre ce qui est déjà appliqué (colonne « Remote »), **`--dry-run`** ce qui va l’être, sans rien toucher. Le `db push` final demande une confirmation, puis n’applique que les migrations absentes de la base.
+- **Une erreur 502 de `api.supabase.com`** (à l’étape « Initialising login role ») est passagère : attendre une minute et relancer. Si elle dure, `--password` connecte le CLI directement avec le mot de passe de la base (dashboard → Project Settings → Database), sans passer par cette étape.
+- La référence du projet se lit dans le dashboard Supabase, et n’est pas écrite ici.
 
 ## Revenir en arrière
 
@@ -55,14 +75,33 @@ Si un déploiement casse l’app, [Instant Rollback](https://vercel.com/docs/ins
 
 ## Créer les comptes réels
 
-Il n’y a pas d’inscription. Le script admin crée chaque compte avec un mot de passe aléatoire, affiché une seule fois. On le lance depuis un poste de confiance, avec les variables de **production** dans l’environnement du terminal (et non dans `.env.local`) :
+Il n’y a pas d’inscription. Le script admin crée chaque compte avec un mot de passe aléatoire, affiché une seule fois. On le lance depuis un poste de confiance, dans le dossier du dépôt, avec deux variables de **production** posées dans le terminal (et non dans `.env.local`) : `NEXT_PUBLIC_SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`.
+
+```bash
+export NEXT_PUBLIC_SUPABASE_URL=https://<référence du projet>.supabase.co
+```
+
+La clé `service_role` se tape sans s’afficher, et reste hors de l’historique du terminal (syntaxe zsh) :
+
+```bash
+read -s "SUPABASE_SERVICE_ROLE_KEY?Clé service_role : " && export SUPABASE_SERVICE_ROLE_KEY
+```
 
 ```bash
 pnpm admin create --role responder --email <e-mail> --name <prénom affiché>
+```
+
+```bash
 pnpm admin create --role user --email <e-mail> --name <prénom affiché>
 ```
 
-Attention : `pnpm admin` lit aussi `.env.local`, sans écraser une variable déjà posée dans le terminal. Si une variable de production manque dans le terminal, le script prend en silence la valeur locale. Vérifie les trois variables Supabase avant de lancer la commande.
+```bash
+unset SUPABASE_SERVICE_ROLE_KEY NEXT_PUBLIC_SUPABASE_URL
+```
+
+- **Le même terminal** pour toutes ces commandes : une variable posée dans une fenêtre n’existe pas dans une autre.
+- **`pnpm admin` lit aussi `.env.local`**, sans écraser une variable déjà posée dans le terminal. Si une variable de production manque, le script prend en silence la valeur locale. Avant de lancer la commande, `echo $NEXT_PUBLIC_SUPABASE_URL` doit montrer l’adresse du projet, pas `127.0.0.1`. Avec la valeur locale et Supabase local arrêté, l’erreur est « fetch failed ».
+- **Si la création du profil échoue**, le script supprime le compte qu’il vient de créer : on peut relancer la commande sans rien nettoyer.
 
 Le mot de passe se transmet par un canal sûr, puis la personne le change dans ses réglages.
 
@@ -70,12 +109,12 @@ Le mot de passe se transmet par un canal sûr, puis la personne le change dans s
 
 Ces étapes se font dans les dashboards, à la main, une seule fois.
 
-1. **Vercel** : importer le dépôt GitHub, vérifier que le framework détecté est Next.js, poser les quatre variables en « Production ».
+1. **Vercel** : importer le dépôt GitHub, vérifier que le framework détecté est Next.js, poser les sept variables en « Production ».
 2. **Domaine** : ajouter `vex.<domaine>` dans Vercel (Settings → Domains), puis créer chez le registrar l’enregistrement `CNAME` qu’il indique. HTTPS s’active tout seul une fois le DNS propagé.
 3. **Supabase** :
    - appliquer les migrations (voir plus haut) ;
    - Authentication → Sign In / Providers : désactiver les inscriptions (« Allow new users to sign up ») ;
    - Authentication → Policies : mots de passe d’au moins 12 caractères ;
    - garder les limites de débit par IP par défaut.
-4. **Comptes** : créer les deux comptes avec le script admin.
+4. **Comptes** : créer les deux comptes avec le script admin, une fois les migrations appliquées (sinon : « Could not find the table 'public.profiles' »).
 5. **Vérifier** : ouvrir le site en HTTPS, se connecter avec chaque compte, puis dans Vercel → Cron Jobs, lancer le cron une fois et vérifier qu’il répond 200.
