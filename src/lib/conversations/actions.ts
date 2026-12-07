@@ -2,6 +2,7 @@
 
 import type { Role } from "@/lib/auth/role";
 import { currentParticipant } from "@/lib/auth/session";
+import { notifyNewConversation, notifyNewMessage } from "@/lib/push/sender";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 import { isUuid } from "@/lib/uuid";
@@ -30,6 +31,8 @@ const NOT_EDITED = fr("Ta modification n'a pas pu être enregistrée. Réessaie 
 // PostgreSQL error codes: https://www.postgresql.org/docs/current/errcodes-appendix.html
 const INSUFFICIENT_PRIVILEGE = "42501"; // includes RLS refusals
 const CHECK_VIOLATION = "23514";
+// Vex's own: more than 30 writes in a minute (limit_message_writes trigger).
+const TOO_MANY_WRITES = "VX429";
 
 /** Opens a conversation with its first message. The user only. */
 export async function createConversation(body: string): Promise<ActionResult> {
@@ -49,6 +52,8 @@ export async function createConversation(body: string): Promise<ActionResult> {
   if (error !== null) {
     return failure("createConversation", error, FORBIDDEN);
   }
+  // After the save, and never failing: the message is there either way.
+  await notifyNewConversation(data);
   return { ok: true, id: data };
 }
 
@@ -288,6 +293,8 @@ async function addMessage(
     // so nobody learns that the conversation exists.
     return failure(logLabel, error, NOT_FOUND);
   }
+  // Only the user's messages notify the responder; this never fails.
+  if (role === "user") await notifyNewMessage(data.id);
   return { ok: true, id: data.id };
 }
 
@@ -304,6 +311,8 @@ function failure(
       // validateMessageBody() already applies the same rules: only reached
       // if they drift apart.
       return { ok: false, error: fr("Ce message n'est pas valide.") };
+    case TOO_MANY_WRITES:
+      return { ok: false, error: fr("Trop de messages, réessaie dans un instant.") };
     default:
       console.error(`${action} failed`, error.code, error.message);
       return { ok: false, error: onOther };

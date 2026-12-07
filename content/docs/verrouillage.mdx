@@ -1,0 +1,100 @@
+export const metadata = {
+  title: "Verrouillage",
+  description: "Le code à 4 chiffres qui cache Vex aux regards : ce qu’il protège, et ce qu’il ne protège pas.",
+};
+
+# Verrouillage
+
+Chaque participant peut définir un **code de verrouillage** de 4 chiffres. Quand l’app est verrouillée, un écran remplace toute l’interface et demande ce code. Les exemples suivent Camille (utilisatrice) et Léo (répondant).
+
+## Ce que le verrou protège, et ce qu’il ne protège pas
+
+C’est un **verrou d’écran contre les regards**. Si Camille pose son iPhone ouvert sur Vex, quelqu’un qui passe ne lit pas ses conversations.
+
+- **Il protège** contre une personne qui voit ou prend l’appareil déverrouillé : l’écran ne montre ni les conversations ni leurs titres, et le titre de l’onglet devient « Vex ».
+- **Il ne protège pas** le compte. La session reste ouverte derrière le verrou, et les mises à jour en temps réel continuent. Quelqu’un qui ouvre les outils de développement du navigateur peut lire ce que l’app reçoit ; c’est le mot de passe du compte et le verrouillage de l’appareil qui protègent contre cela.
+- **Il vit sur l’appareil.** Effacer les données du site dans le navigateur efface aussi l’état verrouillé : c’est un verrou de confort, pas une barrière.
+- **Il ne chiffre rien.** Les messages restent sur le serveur, protégés par RLS comme toujours ([Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security)).
+
+## Utiliser le code
+
+- **Définir** : dans les réglages, section « Verrouillage », Camille saisit son code deux fois. Le premier code ne demande pas le mot de passe.
+- **Changer ou retirer** : il faut aussi le mot de passe du compte. Sinon, quelqu’un devant l’app ouverte pourrait mettre son propre code.
+- **Verrouiller** : le bouton cadenas apparaît une fois le code défini. Il est dans l’en-tête de la barre latérale (vue utilisatrice) et dans l’en-tête de la liste (vue admin).
+- **Verrouillage automatique** : après 5 minutes sans activité. Est une activité un toucher, un clic, un défilement (molette ou glissé du doigt) ou une frappe pendant que l’app est visible. Un défilement que l’app fait seule, à l’arrivée d’un message, ne compte pas. Le temps passé en arrière-plan compte comme de l’inactivité.
+- **Déverrouiller** : la photo ou l’initiale, le prénom, 4 points, et un pavé numérique sur un écran tactile ; sur un ordinateur, le clavier suffit. Le code est vérifié au 4ᵉ chiffre, sans bouton.
+- **Erreur** : les points tremblent, et l’écran dit combien d’essais il reste. L’annonce pour les lecteurs d’écran ne parle que des essais, jamais des conversations.
+- **Après 5 erreurs**, ou avec « Code oublié ? » puis confirmation, l’appareil se déconnecte. Léo se reconnecte avec son mot de passe : cela remet le compteur à zéro, et le code marche de nouveau.
+
+## Côté base de données
+
+La migration `20261205100000_create_lock_codes.sql` crée la table `lock_codes` : le hash du code, le nombre d’erreurs à la suite, la date de la dernière tentative et `updated_at`.
+
+- **Aucun droit et aucune politique de lecture** : ni le hash ni le compteur ne sont lisibles par l’API, même par leur propriétaire. Seules des fonctions `security definer` y touchent ([fonctions `security definer`](https://supabase.com/docs/guides/database/functions#security-definer-vs-invoker)).
+- **Le hash** est un [bcrypt](https://www.postgresql.org/docs/current/pgcrypto.html#PGCRYPTO-PASSWORD-HASHING-FUNCS), calculé par `crypt()` et `gen_salt('bf')` de pgcrypto, l’extension de chiffrement de PostgreSQL. Bcrypt est lent exprès : les 10 000 codes possibles ne s’essaient pas vite à partir d’un hash volé.
+
+| Fonction | Rôle |
+| -- | -- |
+| `has_lock_code()` | dit si le participant a un code, sans rien montrer d’autre |
+| `set_lock_code(code)` | définit le code ; le change seulement avec une connexion par mot de passe récente |
+| `remove_lock_code()` | le retire, avec une connexion par mot de passe récente |
+| `verify_lock_code(code)` | vérifie un code, compte les erreurs, limite le rythme |
+| `reset_lock_attempts()` | remet le compteur à zéro après une connexion par mot de passe |
+| `record_lock_password_failure()` | compte un mauvais mot de passe de compte comme une erreur de code |
+
+`verify_lock_code` répond par un statut : `ok`, `wrong` (avec les essais restants), `locked_out` (plus d’essai), `too_fast` ou `no_code`.
+
+- La ligne est verrouillée par `SELECT … FOR UPDATE` pendant la vérification : deux appareils qui vérifient en même temps attendent leur tour, et le compteur n’est jamais lu périmé ([verrous de ligne](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS)).
+- **Au plus une tentative par seconde** : une tentative plus rapide est refusée (`too_fast`) sans compter comme une erreur.
+- **Le compteur est par participant**, tous appareils confondus. À 5, tout code est refusé, même le bon, sur chaque appareil, jusqu’à une connexion par mot de passe. Changer ou retirer le code est refusé aussi.
+- **Un mauvais mot de passe compte.** Changer ou retirer le code demande le mot de passe du compte. Depuis une app verrouillée, ce formulaire permettrait de deviner le mot de passe : chaque erreur y compte donc comme une erreur de code, et la 5ᵉ déconnecte l’appareil.
+
+### La preuve du mot de passe
+
+Changer le code, le retirer ou remettre le compteur à zéro demande une **connexion par mot de passe de moins de 30 secondes**. La base la lit dans le JWT de la session : le champ `amr` (*authentication methods references*) dit comment et quand la session a été ouverte ([JWT de Supabase Auth](https://supabase.com/docs/guides/auth/jwt-fields)).
+
+- Pour changer ou retirer le code, la Server Action vérifie le mot de passe sur un client Supabase sans cookies (`withPasswordCheck`, dans `src/lib/auth/password-check.ts`). Elle appelle la fonction avec cette session neuve, puis la ferme. La session de Camille n’est pas touchée.
+- Après une connexion, `landingPath()` appelle `reset_lock_attempts()` avec la session qui vient de s’ouvrir.
+- La session restée ouverte derrière le verrou est ancienne : depuis elle, ces trois fonctions ne font rien, même appelées directement.
+- La fenêtre est courte exprès. Juste après sa connexion, la session de Camille prouve elle aussi un mot de passe récent ; au bout de 30 secondes, plus du tout. Or l’app ne peut pas être verrouillée par inactivité si tôt.
+
+## Côté Server Actions
+
+Les actions sont dans `src/lib/lock/actions.ts` : `setLockCode`, `removeLockCode`, `verifyLockCode` et `lockCodeDefined`.
+
+Si le code a été retiré depuis un autre appareil (avec le mot de passe), `verifyLockCode` laisse entrer : il n’y a plus rien à vérifier.
+
+À la 5ᵉ erreur, `verifyLockCode` déconnecte l’appareil avec `supabase.auth.signOut({ scope: "local" })`. La méthode et sa portée ont été vérifiées dans supabase-js (`@supabase/auth-js`, `GoTrueClient.signOut`) :
+
+- `local` supprime la session de cet appareil, puis révoque son jeton de rafraîchissement sur le serveur ;
+- `global`, la valeur par défaut, déconnecterait **tous** les appareils ;
+- `others` déconnecterait tous les autres, et garderait celui-ci.
+
+Les autres appareils de Camille restent connectés, mais leur code est bloqué par le même compteur ([`signOut`](https://supabase.com/docs/reference/javascript/auth-signout)).
+
+## Côté appareil
+
+L’état verrouillé et l’heure de la dernière activité restent sur l’appareil, dans le [`localStorage`](https://developer.mozilla.org/fr/docs/Web/API/Window/localStorage) : le serveur n’en a pas besoin.
+
+| Fichier | Rôle |
+| -- | -- |
+| `src/lib/lock/lock.ts` | les règles pures, testées : la forme du code, le verrouillage au lancement, les messages |
+| `src/lib/lock/storage.ts` | la lecture et l’écriture dans le `localStorage`, et un petit *store* pour [`useSyncExternalStore`](https://react.dev/reference/react/useSyncExternalStore) |
+| `src/components/lock/lock-provider.tsx` | `LockProvider`, dans les deux layouts : il remplace l’interface par l’écran de verrouillage |
+| `src/components/lock/lock-screen.tsx` | l’écran de verrouillage |
+| `src/components/lock/lock-button.tsx` | le bouton cadenas |
+
+- **Au lancement**, l’app reste verrouillée si elle l’était, ou si la dernière activité date de 5 minutes ou plus. Une heure dans le futur (l’horloge a été changée) verrouille aussi.
+- **Avant d’avoir lu l’appareil**, l’app d’un participant qui a un code n’affiche rien : une app verrouillée ne montre jamais son contenu, même un instant.
+- **Derrière le verrou**, l’interface est retirée de la page, mais `LiveRefresh` reste branché. Au déverrouillage, la liste et le fil sont donc à jour.
+- **Un autre onglet** qui verrouille ou déverrouille est suivi, grâce à l’événement [`storage`](https://developer.mozilla.org/fr/docs/Web/API/Window/storage_event).
+- **Si le serveur ne peut pas dire** si le participant a un code (`has_lock_code` en erreur), l’appareil garde l’état qu’il avait : une panne ne lève pas un verrou.
+- **Une connexion par mot de passe** efface l’état verrouillé de l’appareil.
+
+Le tremblement des points utilise les tokens `--duration-lock-shake` et `--lock-shake-distance` (classe `animate-lock-shake`). Avec `prefers-reduced-motion`, les points ne bougent pas : seul le message dit l’erreur.
+
+## Tests
+
+- `supabase/tests/database/lock_codes.test.sql` : le hash jamais lisible, le format du code, le mot de passe exigé, le compteur, la limite d’une tentative par seconde, la remise à zéro.
+- `src/lib/lock/actions.int.test.ts` : les Server Actions, et la déconnexion à la 5ᵉ erreur (les cookies de session disparaissent).
+- `src/lib/lock/lock.test.ts` : le calcul de l’inactivité et les messages.

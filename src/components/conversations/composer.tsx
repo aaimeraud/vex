@@ -100,9 +100,9 @@ export function Composer({
   );
 }
 
-export function Disclaimer() {
+export function Disclaimer({ className }: { className?: string }) {
   return (
-    <p className="text-center text-meta text-muted-foreground">
+    <p className={cn("text-center text-meta text-muted-foreground", className)}>
       {fr("L'erreur est humaine, vérifie les réponses")}
     </p>
   );

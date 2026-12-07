@@ -5,6 +5,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Markdown } from "@/components/markdown/markdown";
 import { revealOptions } from "@/components/markdown/reveal-options";
+import { Avatar } from "@/components/profile/avatar";
 import { Button } from "@/components/ui/button";
 
 import { Marker, MarkerContent } from "@/components/ui/marker";
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { useDeviceNow } from "@/hooks/use-device-now";
 import { daySeparator, messageTime, sameDay } from "@/lib/dates";
+import type { ParticipantProfile } from "@/lib/profile/profile";
 import { fr } from "@/lib/typography";
 
 import { EditedMark, MessageEditor } from "./message-edit";
@@ -32,7 +34,8 @@ export type ThreadMessage = {
   editedAt: string | null;
   /** Whether the viewer wrote it. */
   mine: boolean;
-  authorName: string;
+  /** Name and photo of whoever wrote it. */
+  author: ParticipantProfile;
 };
 
 /**
@@ -179,8 +182,9 @@ function OtherMessage({
   return (
     <Message>
       <MessageContent className="gap-3">
-        <MessageHeader className="gap-2.5 px-0 text-meta font-normal">
-          <span className="font-serif text-foreground">{message.authorName}</span>
+        <MessageHeader className="items-center gap-2.5 px-0 text-meta font-normal">
+          <Avatar profile={message.author} size="sm" />
+          <span className="font-serif text-foreground">{message.author.name}</span>
           {now !== null && (
             <time dateTime={message.createdAt} className="text-meta tabular-nums">
               {messageTime(new Date(message.createdAt))}

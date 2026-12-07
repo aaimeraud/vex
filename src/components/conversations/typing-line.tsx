@@ -1,5 +1,7 @@
 "use client";
 
+import { Avatar } from "@/components/profile/avatar";
+import type { ParticipantProfile } from "@/lib/profile/profile";
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
 
@@ -14,25 +16,30 @@ export function TypingLine({ conversationId }: { conversationId: string }) {
       aria-live="polite"
       className="mx-auto flex min-h-5 w-full max-w-2xl px-6 text-meta text-muted-foreground"
     >
-      {typer !== null && <TypingIndicator name={typer} />}
+      {typer !== null && <TypingIndicator typer={typer} />}
     </p>
   );
 }
 
 /**
- * A pulsing dot and "Léo écrit…" ("Écrit…" without a name). The shimmering
- * avatar comes with its own ticket.
+ * The typer's flickering 8 × 8 grid and "Léo écrit…" ("Écrit…" without a
+ * name). `grid={false}` where the grid already shows elsewhere on the row.
  */
-export function TypingIndicator({ name, className }: { name: string; className?: string }) {
+export function TypingIndicator({
+  typer,
+  grid = true,
+  className,
+}: {
+  typer: ParticipantProfile;
+  grid?: boolean;
+  className?: string;
+}) {
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
-      <span
-        aria-hidden
-        className="size-1.5 shrink-0 rounded-full bg-ink-accent motion-safe:animate-[pulse_var(--duration-typing-pulse)_ease-in-out_infinite]"
-      />
+      {grid && <Avatar profile={typer} size="xs" variant="grid" />}
       <span className="truncate">
         {/* fr() is for the interface's own text, never for a participant's name. */}
-        {name === "" ? fr("Écrit…") : `${name} ${fr("écrit…")}`}
+        {typer.name === "" ? fr("Écrit…") : `${typer.name} ${fr("écrit…")}`}
       </span>
     </span>
   );

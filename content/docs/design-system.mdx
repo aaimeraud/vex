@@ -41,7 +41,7 @@ Chaque moment définit trois tokens, `--ink-<moment>-solid`, `-dots` et `-accent
 | -- | -- |
 | `bg-ink` | fond plein du bouquet tramé |
 | `bg-ink-dots` | points de la trame |
-| `bg-ink-accent`, `text-ink-accent` | boutons, pastilles, indicateur de frappe |
+| `bg-ink-accent`, `text-ink-accent` | boutons, pastilles |
 | `text-on-accent` | texte sur un fond `ink-accent` |
 
 ```tsx
@@ -80,6 +80,72 @@ L’échelle de Tailwind (`--spacing`, 0,25 rem), plus `--spacing-panel` (8 px) 
 
 Le composant `GlassPanel` (`src/components/glass-panel.tsx`) les assemble.
 
+## Bouquet tramé
+
+Derrière les panneaux, un bouquet de fleurs est dessiné en **tramage** : chaque pixel prend l’un de deux tons seulement. Par défaut, les fleurs sont à l’encre du moment (`--ink-solid`) sur un fond clair (`--ink-dots`). Une matrice de Bayer 4 × 4 choisit pour chaque pixel un seuil différent, si bien qu’un gris moyen devient un motif régulier de points. On appelle cela le [tramage ordonné](https://en.wikipedia.org/wiki/Ordered_dithering).
+
+| Fichier | Rôle |
+| -- | -- |
+| `src/lib/dither.ts` | le calcul, pur et testé : une image RGBA en deux tons |
+| `src/components/dither/dither.tsx` | `<Dither>` : compose les images sur un canvas, les fait bouger, puis les trame |
+| `src/components/dither/bouquets.ts` | la position de chaque fleur (`PANEL_BOUQUET`, `LIST_BOUQUET`) |
+| `src/components/dither/bouquet.tsx` | `PanelBouquet` (le fond d’un panneau) et `ListBouquet` (le bas d’une liste) |
+| `public/flowers/*.webp` | les fleurs détourées, en WebP de 400 px |
+
+```tsx
+<Dither
+  layers={[{ src: "/flowers/lys.webp", x: 0.5, y: 0.5, size: 1, rotate: 0 }]}
+  tones={{ solid: "var(--ink-dots)", dots: "var(--ink-solid)" }} // par défaut : fond clair, fleurs à l’encre
+  motion // les fleurs bougent doucement (par défaut)
+/>
+```
+
+- Les deux tons sont des couleurs CSS, donc des tokens. `<Dither>` les relit quand le thème ou le moment change.
+- Le mouvement s’arrête avec `prefers-reduced-motion` : le bouquet reste fixe. Il s’arrête aussi quand le canvas sort de l’écran, et sous le voile d’une conversation.
+- Le rythme du balancement vient du token `--duration-bouquet-sway`.
+- Une fleur qui ne se charge pas est loguée dans la console, et le bouquet se dessine sans elle.
+- Le canvas est décoratif (`aria-hidden`) et ne reçoit aucun clic.
+- Le bouquet est placé à `z-index: -1` (`-z-1`). Le panneau qui le contient doit donc créer son propre contexte d’empilement (la classe `isolate`), sinon il passe derrière la page. `GlassPanel` et le panneau intérieur de la barre latérale le font déjà.
+
+| Token | Classe | Rôle |
+| -- | -- | -- |
+| `--bouquet-veil` | `bg-bouquet-veil` | voile à 60 % sur le bouquet, dans une conversation |
+| `--bouquet-veil-strong` | `bg-bouquet-veil-strong` | voile plus sombre là où le texte est posé sans carte (accueil sur téléphone) |
+| `--on-bouquet`, `--on-bouquet-muted` | `text-on-bouquet`, `text-on-bouquet-muted` | texte posé sur le bouquet |
+| `--on-bouquet-shadow` | `text-shadow-bouquet` | ombre qui garde ce texte lisible sur les points |
+| `--bouquet-rise-mask`, `--bouquet-rise-height` | (aucune) | fondu vers le haut du bouquet de la liste |
+
+**Si c’est trop lourd sur un téléphone** : passer `motion={false}` (bouquet fixe, une seule image calculée) et remplacer `backdrop-blur-glass-soft` par `backdrop-blur-xs` dans `PanelBouquet`.
+
+## Avatars
+
+Chaque participant a un avatar, tiré de son profil (`ParticipantProfile` : prénom et photo). Il est décoratif (`aria-hidden`) : le prénom est toujours écrit à côté.
+
+| Variante | Rendu | Où |
+| -- | -- | -- |
+| `dithered` (par défaut) | la photo tramée dans les deux encres du moment, dans un cercle ; sans photo, l’initiale | messages, pied de la liste, réglages |
+| `grid` | la photo (ou l’initiale) réduite à 8 × 8 carrés qui scintillent | le signal « écrit… » |
+
+| Taille | Classe | Usage |
+| -- | -- | -- |
+| `xs` | `size-4` | grille seulement : trop petit pour une initiale lisible |
+| `sm` | `size-6` | à côté d’un message |
+| `md` | `size-7` | pied de la liste |
+| `lg` | `size-20` | réglages du profil |
+
+```tsx
+<Avatar profile={message.author} size="sm" />
+<Avatar profile={typer} size="xs" variant="grid" />
+```
+
+- La photo passe par le même `<Dither>` que le bouquet, avec `cell={1}` (un point par pixel CSS) et sans mouvement. Les zones sombres prennent l’encre pleine, les claires les points : un visage se lit comme une gravure.
+- La grille est calculée par `ditherMask` (`src/lib/dither.ts`) sur une image de 8 × 8 pixels. Chaque carré clignote avec `animate-dither-blink`, décalé selon son rang dans la matrice de Bayer : deux voisins ne s’éteignent jamais ensemble.
+- Avant que la photo soit lue, la grille montre le motif de Bayer lui-même. Si la photo ne charge pas, ce motif reste et l’erreur est loguée.
+- Avec `prefers-reduced-motion`, les carrés restent fixes (`motion-safe:`).
+- Les photos viennent de Supabase Storage, une autre origine : l’image est chargée avec `crossOrigin="anonymous"` pour que le canvas reste lisible ([CORS et canvas](https://developer.mozilla.org/fr/docs/Web/HTML/How_to/CORS_enabled_image)).
+
+Dans la liste de l’admin, la grille remplace le point « non lu » tant que la personne écrit. Dans une conversation, elle précède « Camille écrit… ».
+
 ## Animations
 
 | Token | Valeur | Rôle |
@@ -88,9 +154,15 @@ Le composant `GlassPanel` (`src/components/glass-panel.tsx`) les assemble.
 | `--duration-fade` | 900 ms | fondu d’un en-tête de réponse |
 | `--duration-word` | 520 ms | fondu d’un mot |
 | `--duration-word-stagger` | 28 ms | écart entre deux mots |
-| `--duration-dither-blink` | 1,2 s | scintillement de l’avatar tramé |
-| `--duration-typing-pulse` | 1,6 s | pulsation du point « écrit… » |
+| `--duration-dither-blink` | 1,2 s | un battement de la grille « écrit… » (classe `animate-dither-blink`) |
+| `--dither-blink-dim` | 0,25 | opacité d’un carré éteint de la grille « écrit… » |
+| `--duration-bouquet-sway` | 12,6 s | un balancement complet des fleurs du bouquet |
+| `--duration-lock-shake` | 420 ms | le tremblement des points de l’écran de verrouillage (classe `animate-lock-shake`) |
+| `--lock-shake-distance` | 0,5 rem | jusqu’où les points vont, à gauche et à droite |
 | `--ease-reveal` | `ease-reveal` | courbe d’entrée douce |
+| `--ease-hover` | `ease-hover` | courbe du survol et de l’appui |
+
+Tout ce qui se survole (boutons, liens, `summary`, `select`) a un curseur pointeur et une transition de `--duration-hover` avec `--ease-hover`, posés une fois dans la couche `base` de `globals.css`.
 
 Une durée s’utilise avec la syntaxe des variables de Tailwind : `duration-(--duration-fade)`.
 
@@ -103,6 +175,7 @@ Une durée s’utilise avec la syntaxe des variables de Tailwind : `duration-(--
    - dans `@theme` s’il est fixe (`--spacing-panel: 0.5rem`).
 
    Le préfixe donne la famille de classes : `--color-*` pour `bg-`, `text-`, `border-` ; `--radius-*` pour `rounded-` ; `--blur-*` pour `blur-` et `backdrop-blur-` ; `--text-*` pour les tailles ; `--ease-*` pour les courbes. Voir la [doc des variables de thème de Tailwind](https://tailwindcss.com/docs/theme).
-4. Ajoute une ligne dans le tableau de cette page.
+4. Si c’est une nouvelle taille de texte (`--text-*`) ou d’ombre de texte (`--text-shadow-*`), ajoute son nom dans `src/lib/utils.ts`. Sinon, `cn()` la prendrait pour une couleur et la supprimerait.
+5. Ajoute une ligne dans le tableau de cette page.
 
 Les composants de `src/components/ui/` viennent de shadcn tels quels et gardent quelques valeurs à eux. Le code de Vex, lui, n’écrit aucune valeur en dur.

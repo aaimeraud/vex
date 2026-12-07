@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { landingPath } from "@/lib/auth/actions";
 import { translateAuthError } from "@/lib/auth/errors";
+import { clearLock } from "@/lib/lock/storage";
 import { createClient } from "@/lib/supabase/client";
 import { fr } from "@/lib/typography";
 
@@ -33,6 +34,8 @@ export function LoginForm() {
         return;
       }
 
+      // A password sign-in opens the app: a lock left from before is lifted.
+      clearLock(Date.now());
       // The server reads the role from the verified session cookie.
       router.replace(await landingPath());
       router.refresh();

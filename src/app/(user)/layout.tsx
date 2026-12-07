@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
 
 import { UserShell } from "@/components/conversations/user-shell";
+import { LockProvider } from "@/components/lock/lock-provider";
 import { currentParticipant } from "@/lib/auth/session";
-import { participantNames } from "@/lib/conversations/names";
+import { participantProfiles } from "@/lib/conversations/names";
+import { lockCodeDefined } from "@/lib/lock/actions";
+import { UNKNOWN_PROFILE } from "@/lib/profile/profile";
 import { createClient } from "@/lib/supabase/server";
 import { fr } from "@/lib/typography";
 
@@ -15,13 +18,15 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
   if (participant.role === "responder") redirect("/admin");
 
   const supabase = await createClient();
-  const [conversations, names] = await Promise.all([
+  const [conversations, profiles, hasLockCode] = await Promise.all([
     supabase
       .from("conversations")
       .select("id, title, last_message_at, unread, archived_at")
       .order("last_message_at", { ascending: false }),
-    // Her own name for the footer, the responder's for "Léo écrit…".
-    participantNames(),
+    // Her own name and photo for the footer, the responder's name for
+    // "Léo écrit…".
+    participantProfiles(),
+    lockCodeDefined(),
   ]);
   if (conversations.error !== null) {
     // Shown by the nearest error boundary; the cause stays in the logs.
@@ -30,21 +35,24 @@ export default async function UserLayout({ children }: LayoutProps<"/">) {
   }
 
 
+  const me = profiles[participant.id] ?? UNKNOWN_PROFILE;
   return (
-    <UserShell
-      conversations={conversations.data.map((c) => ({
-        id: c.id,
-        title: c.title,
-        lastMessageAt: c.last_message_at,
-        // A computed field: null only for a row PostgREST could not compute.
-        unread: c.unread === true,
-        archived: c.archived_at !== null,
-      }))}
-      displayName={names[participant.id] ?? ""}
-      selfId={participant.id}
-      names={names}
-    >
-      {children}
-    </UserShell>
+    <LockProvider hasCode={hasLockCode} me={me} home="/">
+      <UserShell
+        conversations={conversations.data.map((c) => ({
+          id: c.id,
+          title: c.title,
+          lastMessageAt: c.last_message_at,
+          // A computed field: null only for a row PostgREST could not compute.
+          unread: c.unread === true,
+          archived: c.archived_at !== null,
+        }))}
+        me={me}
+        selfId={participant.id}
+        profiles={profiles}
+      >
+        {children}
+      </UserShell>
+    </LockProvider>
   );
 }

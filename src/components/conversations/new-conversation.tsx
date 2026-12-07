@@ -32,17 +32,20 @@ export function NewConversation() {
   return (
     <>
       <header className="flex h-14 shrink-0 items-center px-4">
-        <SidebarTrigger />
+        <SidebarTrigger className="text-on-bouquet" />
       </header>
+      {/* Phone: the whole bouquet is lightly frosted, the flowers still show
+          through. Desktop: a glass card instead, around the greeting. */}
+      <div aria-hidden="true" className="absolute inset-0 -z-1 bg-bouquet-veil-strong backdrop-blur-xs md:hidden" />
       <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pt-4 pb-14">
-        <div className="my-auto flex w-full max-w-xl flex-col items-center gap-8">
+        <div className="my-auto flex w-full max-w-xl flex-col items-center gap-8 text-on-bouquet text-shadow-bouquet md:rounded-4xl md:border md:border-glass-edge md:bg-bouquet-veil-strong md:p-8 md:pt-10 md:shadow-glass md:backdrop-blur-glass">
           <div className="flex min-h-24 flex-col items-center gap-4 text-center">
             {/* The device's date and moment: shown once hydrated. */}
             {now !== null && (
               <>
-                <p className="flex items-center gap-2.5 text-meta text-muted-foreground tabular-nums">
+                <p className="flex items-center gap-2.5 text-meta text-on-bouquet-muted tabular-nums">
                   <span>{fullDate(now)}</span>
-                  <span aria-hidden="true" className="h-3 w-px bg-border" />
+                  <span aria-hidden="true" className="h-3 w-px bg-on-bouquet-muted" />
                   <time>{messageTime(now)}</time>
                 </p>
                 <h1 className="animate-in font-serif text-greeting text-balance duration-(--duration-fade) ease-reveal fade-in md:text-greeting-lg">
@@ -53,7 +56,7 @@ export function NewConversation() {
           </div>
           <div className="flex w-full flex-col gap-1">
             <Composer onSend={send} placeholder={fr("Écrire à Vex…")} autoFocus tall />
-            <Disclaimer />
+            <Disclaimer className="text-on-bouquet-muted" />
           </div>
         </div>
       </div>

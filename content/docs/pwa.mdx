@@ -1,0 +1,77 @@
+export const metadata = {
+  title: "PWA et service worker",
+  description: "Installer Vex sur un iPhone ou un Mac : le manifest, les icônes et le service worker.",
+};
+
+# PWA et service worker
+
+Vex est une [**PWA**](https://developer.mozilla.org/fr/docs/Web/Progressive_web_apps) (*Progressive Web App*) : un site que l’on installe comme une app, avec son icône sur l’écran d’accueil, et qui s’ouvre en plein écran, sans la barre du navigateur. Les exemples suivent Camille (utilisatrice) et Léo (répondant).
+
+Trois fichiers rendent l’installation possible : le **manifest**, les **icônes** et le **service worker**. Tous trois sont servis sans session : Vex s’installe avant toute connexion.
+
+## Installer Vex
+
+- **iPhone** : dans Safari, ouvre Vex, touche le bouton Partager, puis « Sur l’écran d’accueil ». Camille voit l’icône « Vex » ; l’app s’ouvre sur `/`, qui la renvoie vers `/login` si elle n’est pas connectée.
+- **Mac** : dans Safari, choisis Fichier, puis « Ajouter au Dock ». Dans Chrome, clique sur l’icône d’installation de la barre d’adresse.
+
+Sur iPhone et avec Safari sur Mac, l’app installée garde sa propre session : Léo se connecte une fois dans l’app, même s’il l’était déjà dans Safari.
+
+## Le manifest
+
+Le [manifest](https://developer.mozilla.org/fr/docs/Web/Progressive_web_apps/Manifest) est un fichier JSON qui décrit l’app au système : son nom, ses icônes, ses couleurs, la page d’ouverture. Next.js le sert à `/manifest.webmanifest` à partir de `src/app/manifest.ts`, et ajoute le `<link rel="manifest">` dans chaque page ([convention de fichier `manifest`](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/manifest)).
+
+| Champ | Valeur | Rôle |
+| -- | -- | -- |
+| `name`, `short_name` | Vex | le nom sous l’icône |
+| `display` | `standalone` | plein écran, sans barre du navigateur |
+| `start_url`, `scope` | `/` | la page d’ouverture, et les pages qui restent dans l’app |
+| `lang`, `dir` | `fr`, `ltr` | la langue et le sens de lecture |
+| `background_color`, `theme_color` | `--palette-cream` | l’écran de lancement et la barre de titre |
+
+Le contenu est écrit dans `src/lib/pwa/manifest.ts`. Un manifest est du JSON : il ne peut pas lire une variable CSS. Les couleurs y sont donc recopiées, et le test `manifest.test.ts` vérifie qu’elles restent égales aux tokens de `globals.css`. Si un token change, le test échoue jusqu’à ce que la copie suive.
+
+## Les icônes
+
+| Fichier (`public/icons/`) | Taille | Usage |
+| -- | -- | -- |
+| `favicon.svg`, `favicon-32.png` | vectoriel, 32 px | l’onglet du navigateur (coins arrondis) |
+| `apple-touch-icon.png` | 180 px | l’écran d’accueil de l’iPhone (iOS arrondit lui-même) |
+| `icon-192.png`, `icon-512.png` | 192 et 512 px | l’installation sur Mac et Android |
+| `maskable-512.png` | 512 px | une icône que le système peut découper en cercle ou en goutte |
+
+Une icône **masquable** (*maskable*) peut être découpée selon la forme du système. Seul le cercle central, de 80 % du diamètre, est sûr : le mot « vex » y est réduit et centré ([icônes masquables](https://web.dev/articles/maskable-icon)).
+
+### Régénérer les icônes
+
+Les icônes viennent du dossier `vex-assets`, à côté du dépôt : l’icône [Icon Composer](https://developer.apple.com/icon-composer/) (`vex-icon.icon`) et son logo SVG. Après un changement de l’icône, lance :
+
+```bash
+node scripts/generate-icons.ts ../vex-assets
+```
+
+Le script ne fonctionne que sur macOS : il utilise `sips`, l’outil d’images du système, pour transformer le SVG en PNG. Apple ne publie sa documentation que dans le Terminal : `man sips`.
+
+Les exports iOS de `vex-assets` ne sont pas repris tels quels : leurs coins sont arrondis et transparents, et iOS les remplirait de noir sur l’écran d’accueil. Le script recompose donc l’icône en carré plein, et chaque système l’arrondit ensuite à sa façon. Il lit dans `icon.json` la position du logo (échelle et décalage). Les couleurs, elles, sont recopiées en tête du script : le haut et la fin du dégradé (atteinte à 70 % de la hauteur, comme dans `icon.json`) et les lettres, relevés sur l’export iOS « Default ». `icon.json` les donne en Display P3, un espace de couleur que `sips` ne lit pas. Si elles changent dans Icon Composer, reporte-les dans le script.
+
+Ces couleurs sont celles d’un dessin, pas du style de l’interface : elles échappent à la règle des tokens (voir [Conventions de code](./conventions)).
+
+## Le service worker
+
+Un [service worker](https://developer.mozilla.org/fr/docs/Web/API/Service_Worker_API) est un script que le navigateur garde à côté du site et qu’il peut réveiller même quand aucun onglet n’est ouvert. Vex s’en sert pour une seule chose : recevoir les notifications.
+
+- Il est écrit à la main dans `public/sw.js` et servi à `/sw.js`. Il ne met **rien en cache** : Vex a besoin du réseau pour chaque message, et une version hors ligne afficherait des conversations périmées.
+- Le composant `ServiceWorkerRegistration` (`src/components/pwa/service-worker.tsx`), placé dans le layout racine, l’enregistre avec la portée `/` et `updateViaCache: "none"` : pour chercher une mise à jour, le navigateur ne consulte jamais son cache HTTP ([`register()`](https://developer.mozilla.org/fr/docs/Web/API/ServiceWorkerContainer/register)).
+- Une nouvelle version remplace l’ancienne tout de suite ([`skipWaiting`](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerGlobalScope/skipWaiting), puis [`clients.claim`](https://developer.mozilla.org/fr/docs/Web/API/Clients/claim)), sans attendre que tous les onglets soient fermés. C’est sans risque, puisqu’il n’y a pas de cache dont les versions pourraient se mélanger.
+- Si l’enregistrement échoue, l’erreur est loguée et l’app marche normalement : seules les notifications en dépendent.
+
+`next.config.ts` sert `/sw.js` avec trois en-têtes ([guide PWA de Next.js](https://nextjs.org/docs/app/guides/progressive-web-apps)) :
+
+| En-tête | Valeur | Pourquoi |
+| -- | -- | -- |
+| `Content-Type` | `application/javascript; charset=utf-8` | le navigateur refuse un service worker d’un autre type |
+| `Cache-Control` | `no-cache, no-store, must-revalidate` | une nouvelle version arrive dès la visite suivante |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self'` | le script ne charge rien d’une autre origine |
+
+## Sans session
+
+Le proxy (`src/proxy.ts`) renvoie vers `/login` toute page demandée sans session. Son `matcher` laisse passer `/manifest.webmanifest`, `/sw.js` et les images, donc les icônes. Le test `src/lib/pwa/routes.test.ts` vérifie ces exceptions, et que les pages restent gardées.

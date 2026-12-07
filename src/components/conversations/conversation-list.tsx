@@ -6,6 +6,9 @@ import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { LockButton } from "@/components/lock/lock-button";
+import { ProfileSettings } from "@/components/profile/profile-settings";
+import { ListBouquet } from "@/components/dither/bouquet";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -23,6 +26,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useDeviceNow } from "@/hooks/use-device-now";
 import { listGroup, listLabel } from "@/lib/dates";
+import type { ParticipantProfile } from "@/lib/profile/profile";
 import { fr } from "@/lib/typography";
 
 import { TypingIndicator } from "./typing-line";
@@ -43,10 +47,10 @@ export type ConversationSummary = {
 /** The user's conversations, newest first, grouped by day; her archives apart. */
 export function ConversationList({
   conversations,
-  displayName,
+  me,
 }: {
   conversations: ConversationSummary[];
-  displayName: string;
+  me: ParticipantProfile;
 }) {
   const pathname = usePathname();
   const now = useDeviceNow();
@@ -69,15 +73,19 @@ export function ConversationList({
 
   return (
     <Sidebar variant="floating" collapsible="offcanvas">
+      <ListBouquet />
       <SidebarHeader className="gap-5 px-4 pt-6 pb-2">
         <div className="flex items-center justify-between">
           <span className="px-1 font-serif text-greeting leading-none lowercase">vex</span>
-          {isMobile && (
-            <Button variant="ghost" size="icon-sm" onClick={close}>
-              <XIcon />
-              <span className="sr-only">{fr("Fermer la liste")}</span>
-            </Button>
-          )}
+          <div className="flex items-center gap-1">
+            <LockButton />
+            {isMobile && (
+              <Button variant="ghost" size="icon-sm" onClick={close}>
+                <XIcon />
+                <span className="sr-only">{fr("Fermer la liste")}</span>
+              </Button>
+            )}
+          </div>
         </div>
         <Button
           variant="outline"
@@ -137,8 +145,7 @@ export function ConversationList({
         )}
       </SidebarContent>
       <SidebarFooter className="flex-row items-center justify-between gap-2 px-4 pb-4">
-        {/* Settings arrive with the profile ticket; sign-out stays reachable. */}
-        <span className="truncate text-meta font-medium">{displayName}</span>
+        <ProfileSettings me={me} className="flex-1" />
         <SignOutButton />
       </SidebarFooter>
       <SidebarRail />
@@ -186,7 +193,7 @@ function RowEnd({ conversation, now }: { conversation: ConversationSummary; now:
   const typer = useTyper(conversation.id);
   if (typer !== null) {
     // The signal wins over the title: the title truncates, not the name.
-    return <TypingIndicator name={typer} className="ml-auto shrink-0 text-meta text-ink-accent" />;
+    return <TypingIndicator typer={typer} className="ml-auto shrink-0 text-meta text-ink-accent" />;
   }
   return (
     <span className="ml-auto shrink-0 text-meta text-muted-foreground tabular-nums">

@@ -1,0 +1,117 @@
+export const metadata = {
+  title: "Notifications",
+  description: "Comment un message de l’utilisatrice devient une notification sur les appareils du répondant : service worker, VAPID, module d’envoi et adaptateur.",
+};
+
+# Notifications
+
+Quand Camille (utilisatrice) écrit, Léo (répondant) reçoit une notification sur chaque appareil où il les a activées. Seul le répondant reçoit des notifications : Camille n’en a pas, et ne voit jamais la section des réglages qui les règle.
+
+## Activer un appareil
+
+Dans les réglages de la vue admin, la section « Notifications » :
+
+- **« Activer sur cet appareil »** demande la permission au navigateur, puis abonne l’appareil. Les deux se font directement dans le gestionnaire du clic : Safari n’affiche la demande de permission qu’en réponse à un geste. Rien n’est demandé au premier lancement.
+- **Sur iPhone et iPad**, les notifications web ne marchent que dans l’app ajoutée à l’écran d’accueil (voir [PWA et service worker](./pwa)). Dans Safari, la section explique comment l’installer, à la place du bouton.
+- **La liste des appareils** montre chacun par un nom déduit du navigateur et du système, par exemple « iPhone · Safari ». « Retirer » arrête ses notifications ; sur l’appareil lui-même, le navigateur oublie aussi l’abonnement.
+- **« Envoyer une notification de test »** passe par le même module que les vraies notifications, vers tous les appareils de Léo.
+
+À chaque ouverture de la vue admin, l’abonnement courant est renvoyé au serveur (le navigateur peut avoir changé ses clés) et `last_seen_at` avance : un appareil dont la date est ancienne n’est plus utilisé.
+
+## Architecture
+
+```text
+Server Action d'envoi ─► module d'envoi ─► adaptateur ─► service de push ─► appareil
+ (message enregistré)    (server-only)     (web-push)    (Apple, Google…)   (service worker)
+```
+
+### L’abonnement et la table `push_subscriptions`
+
+Un abonnement [Push API](https://developer.mozilla.org/fr/docs/Web/API/Push_API) est une adresse (`endpoint`) chez le service de push du navigateur, plus deux clés (`p256dh` et `auth`) qui servent à chiffrer chaque message pour cet appareil seulement.
+
+La migration `20261205110000_create_push_subscriptions.sql` crée la table :
+
+- une ligne par appareil, `endpoint` unique : l’enregistrement est un *upsert* (insérer, ou mettre à jour si l’adresse existe déjà) ;
+- `device_name`, `created_at`, et `last_seen_at`, avancé par un [trigger](https://www.postgresql.org/docs/current/plpgsql-trigger.html) (une fonction que PostgreSQL lance à chaque modification de ligne), jamais par le navigateur ;
+- [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security) (Row Level Security, les règles de lecture et d’écriture ligne par ligne) réservée au répondant, sur ses propres lignes. L’utilisatrice ne lit ni n’écrit rien.
+
+### Les clés VAPID
+
+[VAPID](https://datatracker.ietf.org/doc/html/rfc8292) est une paire de clés qui prouve au service de push que les messages viennent bien du serveur de Vex.
+
+- La clé **publique** (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`) est donnée au navigateur à l’abonnement.
+- La clé **privée** (`VAPID_PRIVATE_KEY`) signe chaque envoi. Elle ne quitte jamais le serveur.
+- Le **sujet** (`VAPID_SUBJECT`) est une vraie adresse `mailto:` ou `https:` que les services de push peuvent contacter.
+- Chaque environnement (local, préproduction, production) a sa propre paire : `pnpm dlx web-push generate-vapid-keys`. Changer de paire invalide les abonnements existants.
+
+### Le module d’envoi
+
+`src/lib/push/sender.ts` est le seul code qui lit `push_subscriptions` pour envoyer. Il est `server-only` (il ne peut pas finir dans le code du navigateur) et utilise la clé `service_role`, qui passe outre RLS : c’est Camille qui envoie, mais les appareils sont ceux de Léo. Son interface tient en deux fonctions :
+
+- `notifyNewMessage(messageId)` et `notifyNewConversation(conversationId)`, appelées par les [Server Actions](https://nextjs.org/docs/app/getting-started/mutating-data) d’envoi (les fonctions serveur que les formulaires appellent), avec le message qui vient d’être enregistré ;
+- `sendTestNotification(participantId)`, appelée par le bouton de test.
+
+Il ne lève jamais d’erreur : un échec est logué, et le message qu’il annonçait est déjà enregistré.
+
+### L’adaptateur
+
+L’envoi réel passe par une fonction à l’interface étroite, `PushAdapter` (`src/lib/push/adapter.ts`) : un appareil et une charge utile, un résultat `ok`, ou un échec qui dit si l’appareil a disparu.
+
+- **En production**, `web-push-adapter.ts` utilise la bibliothèque [web-push](https://github.com/web-push-libs/web-push) (runtime Node.js) : elle chiffre la charge utile pour l’appareil et signe la requête avec VAPID.
+- **Dans les tests**, [`vi.mock`](https://vitest.dev/api/vi.html#vi-mock) remplace ce module par un faux qui enregistre les envois au lieu de les faire (`src/lib/push/push.int.test.ts`). Les tests passent ainsi par les vraies Server Actions, sans paramètre ajouté pour eux.
+
+### La charge utile : Declarative Web Push
+
+Le message suit le format [Declarative Web Push](https://webkit.org/blog/16535/meet-declarative-web-push/) de Safari : un JSON que le navigateur sait afficher seul, sans exécuter de JavaScript.
+
+```json
+{
+  "web_push": 8030,
+  "notification": {
+    "title": "Lire un fichier",
+    "body": "Et en Rust, ça donne quoi ?",
+    "navigate": "https://vex.example/admin/c/…",
+    "tag": "<identifiant de la conversation>",
+    "lang": "fr",
+    "dir": "ltr",
+    "silent": false,
+    "app_badge": "2"
+  }
+}
+```
+
+- `web_push: 8030` active le format déclaratif.
+- `navigate` est une adresse absolue : le serveur la construit à partir de l’hôte de la requête, si bien que le même code marche en local, en préproduction et en production.
+- `tag` vaut l’identifiant de la conversation : une nouvelle notification de la même conversation remplace la précédente.
+- `app_badge` est le badge de l’icône.
+
+### Le service worker
+
+`public/sw.js` lit le même JSON pour les navigateurs sans Declarative Web Push. Sur Safari, le navigateur lui passe aussi le message quand il est installé.
+
+- **À la réception**, il affiche **toujours** une notification. Les abonnements sont `userVisibleOnly` : un push qui n’affiche rien peut faire supprimer l’abonnement par le navigateur.
+- **Au clic**, il met au premier plan une fenêtre de Vex déjà ouverte et la fait aller à la conversation, ou en ouvre une.
+
+## Politique d’envoi
+
+- **Seulement les messages de l’utilisatrice**, y compris le premier d’une nouvelle conversation. Une réponse de Léo, une modification, un archivage ou une suppression n’envoient rien.
+- **Après l’enregistrement.** Les Server Actions `createConversation` et `sendMessage` appellent le module une fois le message enregistré, avec ce message-là. Un échec du push ne fait jamais échouer l’envoi du message. L’action attend l’envoi (quelques dizaines de millisecondes, 5 secondes au pire si un service de push ne répond pas) : sur Vercel, un travail qui continue après la réponse peut être coupé.
+- **Le titre** est celui de la conversation, ou « Nouvelle conversation » pour son premier message. **Le texte** est l’aperçu du message en texte brut, environ 120 caractères (le module d’aperçu de la vue admin).
+- **Pas de notification si Léo lit la conversation** : si sa dernière lecture date de moins de 60 secondes, ses appareils ne reçoivent rien. Le message lui arrive déjà en temps réel.
+- **Le badge** compte les conversations à répondre. Il est envoyé avec chaque notification, et recalculé à chaque ouverture de l’app avec l’[API Badging](https://developer.mozilla.org/en-US/docs/Web/API/Badging_API). Là où elle n’existe pas, rien ne se passe.
+- **Urgence haute** (`urgency: high`) : le service de push livre tout de suite, même à un téléphone en économie d’énergie. Un message attend au plus un jour un appareil hors ligne.
+- **Un appareil disparu est retiré** : une réponse 404 ou 410 du service de push veut dire que l’abonnement n’existe plus, et sa ligne est supprimée. Les autres échecs sont seulement logués.
+
+### Limite connue
+
+La lecture n’avance que quand l’autre a écrit depuis la dernière lecture (voir [Conversations et messages](./conversations-et-messages)). Si Léo garde une conversation ouverte pendant un long silence, le premier message qui suit le notifie quand même ; les suivants, dans la minute, non.
+
+## Vérifier sur un iPhone
+
+Les tests couvrent le module avec le faux adaptateur. Le reste se vérifie sur un vrai appareil, avec l’app installée et des clés VAPID de l’environnement :
+
+1. activer les notifications dans les réglages, puis envoyer la notification de test ;
+2. écrire depuis le compte de l’utilisatrice, l’app fermée : la notification arrive ;
+3. écrire un deuxième message : il remplace le premier dans le centre de notifications ;
+4. toucher la notification : la conversation s’ouvre ;
+5. le badge de l’icône compte les conversations à répondre.

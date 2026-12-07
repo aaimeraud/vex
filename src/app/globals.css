@@ -88,8 +88,9 @@
   /* Text on an accent ground. */
   --ink-on-accent: oklch(1 0 0);
 
-  /* Radii. */
+  /* Radii, and the thinnest line (table rows of the docs). */
   --radius: 0.625rem;
+  --border-hairline: 1px;
 
   /* Glass: blur, veil (tint over the bouquet), edge and top highlight. */
   --glass-blur: 24px;
@@ -100,13 +101,33 @@
   --glass-highlight: oklch(1 0 0 / 20%);
   --glass-shadow: 0 20px 50px -20px oklch(0 0 0 / 50%);
 
+  /* The dithered bouquet: its veil in a conversation (60 %), the stronger
+     veil where text sits on it with no card (welcome screen on a phone), and
+     the text written over it. */
+  --bouquet-veil: color-mix(in oklch, var(--background) 60%, transparent);
+  --bouquet-veil-strong: oklch(0 0 0 / 35%);
+  --on-bouquet: oklch(1 0 0);
+  --on-bouquet-muted: oklch(1 0 0 / 90%);
+  --on-bouquet-shadow: 0 1px 14px oklch(0 0 0 / 35%);
+  /* The list's bunch fades out upwards (a mask: only its opacity counts). */
+  --bouquet-rise-mask: linear-gradient(to top, black 35%, transparent);
+  --bouquet-rise-height: 45%;
+  /* The memory's bottom sheet on a phone: room for the note and the keyboard. */
+  --memory-sheet-height: 85svh;
+
   /* Motion: durations and curves. */
   --duration-hover: 300ms;
   --duration-fade: 900ms;
   --duration-word: 520ms;
   --duration-word-stagger: 28ms;
   --duration-dither-blink: 1.2s;
-  --duration-typing-pulse: 1.6s;
+  /* How far a square of the « écrit… » grid dims while it flickers. */
+  --dither-blink-dim: 0.25;
+  /* The lock screen's dots shake after a wrong code: how long, how far. */
+  --duration-lock-shake: 420ms;
+  --lock-shake-distance: 0.5rem;
+  /* One full sway of the bouquet's flowers. */
+  --duration-bouquet-sway: 12.6s;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -158,6 +179,8 @@
     --glass-veil: oklch(0 0 0 / 30%);
     --glass-veil-light: oklch(0.145 0 0 / 60%);
     --glass-edge: oklch(1 0 0 / 10%);
+
+    --bouquet-veil-strong: oklch(0 0 0 / 45%);
   }
 }
 
@@ -228,6 +251,13 @@
   --color-glass-veil: var(--glass-veil);
   --color-glass-veil-light: var(--glass-veil-light);
   --color-glass-edge: var(--glass-edge);
+  --color-bouquet-veil: var(--bouquet-veil);
+  --color-bouquet-veil-strong: var(--bouquet-veil-strong);
+  --color-on-bouquet: var(--on-bouquet);
+  --color-on-bouquet-muted: var(--on-bouquet-muted);
+
+  /* text-shadow-bouquet: keeps white text readable over the dots. */
+  --text-shadow-bouquet: var(--on-bouquet-shadow);
 
   /* rounded-sm … rounded-4xl, all derived from --radius. */
   --radius-sm: calc(var(--radius) * 0.6);
@@ -268,6 +298,33 @@
 
   /* ease-reveal: ease-in only, so things settle in softly. */
   --ease-reveal: cubic-bezier(0.42, 0, 1, 1);
+  /* ease-hover: quick start, soft landing, for hover and press feedback. */
+  --ease-hover: cubic-bezier(0.25, 0.1, 0.25, 1);
+
+  /* animate-dither-blink: a square of the « écrit… » grid dims, then comes
+     back, in two hard steps like a pixel. Each square starts at its own
+     delay (FlickerGrid), so the grid shimmers. */
+  --animate-dither-blink: dither-blink var(--duration-dither-blink) step-end infinite;
+
+  @keyframes dither-blink {
+    50% {
+      opacity: var(--dither-blink-dim);
+    }
+  }
+
+  /* animate-lock-shake: the code's dots say no, left and right, settling. */
+  --animate-lock-shake: lock-shake var(--duration-lock-shake) var(--ease-hover);
+
+  @keyframes lock-shake {
+    20%,
+    60% {
+      transform: translateX(calc(var(--lock-shake-distance) * -1));
+    }
+    40%,
+    80% {
+      transform: translateX(var(--lock-shake-distance));
+    }
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -293,6 +350,17 @@
   label[for] {
     cursor: pointer;
   }
+  /* Everything that reacts to the pointer changes smoothly. Utilities
+     (transition-*, duration-*) still win: this is the base layer. */
+  button,
+  [role="button"],
+  a[href],
+  summary,
+  select {
+    transition-property: color, background-color, border-color, opacity, box-shadow, translate, scale;
+    transition-duration: var(--duration-hover);
+    transition-timing-function: var(--ease-hover);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -309,6 +377,14 @@
   translate: none;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The list's bouquet (ListBouquet) rises from the bottom of the floating
+   sidebar: shadcn's inner panel must clip it and be its stacking context. */
+[data-slot="sidebar-inner"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
 }
 
 /* Markdown of a message (components/markdown/markdown.tsx). The bubble or
@@ -355,6 +431,92 @@
   & [data-streamdown="link"] {
     text-decoration: underline;
     text-underline-offset: calc(var(--spacing) * 0.5);
+  }
+}
+
+/* A page of the docs site (/docs, content/docs/*.mdx): long-form reading,
+   every value from the tokens. */
+.vex-docs {
+  font-size: var(--text-base);
+  line-height: var(--leading-relaxed);
+  overflow-wrap: anywhere;
+
+  & > * + * {
+    margin-top: calc(var(--spacing) * 4);
+  }
+  & h1 {
+    font-family: var(--font-serif);
+    font-size: var(--text-greeting-lg);
+    line-height: var(--text-greeting-lg--line-height);
+  }
+  & :is(h2, h3) {
+    margin-top: calc(var(--spacing) * 10);
+    font-weight: var(--font-weight-semibold);
+  }
+  & h2 {
+    font-size: var(--text-xl);
+  }
+  & h3 {
+    font-size: var(--text-lg);
+  }
+  & .docs-anchor {
+    margin-left: calc(var(--spacing) * 2);
+    color: var(--muted-foreground);
+    opacity: 0;
+    text-decoration: none;
+  }
+  & :is(h2, h3):hover .docs-anchor,
+  & .docs-anchor:focus-visible {
+    opacity: 1;
+  }
+  & :is(ul, ol) {
+    padding-left: calc(var(--spacing) * 6);
+  }
+  & ul {
+    list-style-type: disc;
+  }
+  & ol {
+    list-style-type: decimal;
+  }
+  & li + li {
+    margin-top: calc(var(--spacing) * 1.5);
+  }
+  & a:not(.docs-anchor) {
+    color: var(--ink-accent);
+    text-decoration: underline;
+    text-underline-offset: calc(var(--spacing) * 0.5);
+  }
+  & strong {
+    font-weight: var(--font-weight-semibold);
+  }
+  & blockquote {
+    border-left: calc(var(--spacing) * 0.5) solid var(--border);
+    padding-left: calc(var(--spacing) * 4);
+    color: var(--muted-foreground);
+  }
+  & :not(pre) > code {
+    border-radius: var(--radius-sm);
+    background: var(--muted);
+    padding: 0 calc(var(--spacing) * 1);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+  }
+  & .docs-table {
+    overflow-x: auto;
+  }
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+  }
+  & :is(th, td) {
+    border-bottom: var(--border-hairline) solid var(--border);
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+    text-align: left;
+    vertical-align: top;
+  }
+  & th {
+    font-weight: var(--font-weight-semibold);
   }
 }
 

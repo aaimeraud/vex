@@ -69,6 +69,11 @@ function redirectKeepingCookies(request: NextRequest, from: NextResponse, path: 
 }
 
 export const config = {
-  // Everything but Next.js assets and static files.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Everything but Next.js assets, static files, the public docs site
+  // (/docs: no session, no Supabase), the cron (checks its own secret), and
+  // what installing the app fetches before any sign-in: the manifest and
+  // the service worker (the icons are images, already left out).
+  matcher: [
+    "/((?!_next/static|_next/image|docs(?:/|$)|api/cron/|favicon.ico|manifest\\.webmanifest$|sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
 };
