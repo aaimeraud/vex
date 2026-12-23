@@ -100,9 +100,10 @@ export function LockScreen({ me, onUnlock }: { me: ParticipantProfile; onUnlock:
   }, []);
 
   return (
-    <div className="fixed inset-0 isolate flex items-center justify-center bg-ink p-panel">
+    <div className="fixed inset-0 isolate flex justify-center overflow-y-auto bg-ink p-panel">
       <PanelBouquet veiled />
-      <Panel className="flex w-full max-w-sm flex-col items-center gap-6 px-6 py-10">
+      {/* Sideways phone: the keypad goes beside the name to stay on screen. */}
+      <Panel className="my-auto flex h-fit w-full max-w-sm flex-col items-center gap-6 px-6 py-10 short:gap-2 short:py-3 short:pointer-coarse:grid short:pointer-coarse:max-w-2xl short:pointer-coarse:grid-cols-2 short:pointer-coarse:justify-items-center short:pointer-coarse:gap-x-6">
         <Avatar profile={me} size="lg" />
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="font-serif text-greeting leading-none">{me.name}</h1>
@@ -131,7 +132,7 @@ export function LockScreen({ me, onUnlock }: { me: ParticipantProfile; onUnlock:
           {message}
         </p>
 
-        <div className="hidden w-full grid-cols-3 gap-3 pointer-coarse:grid">
+        <div className="hidden w-full grid-cols-3 gap-3 pointer-coarse:grid short:gap-2 short:pointer-coarse:col-start-2 short:pointer-coarse:row-span-5 short:pointer-coarse:row-start-1">
           {DIGITS.map((digit) => (
             <KeypadKey key={digit} onPress={() => type(digit)} disabled={checking}>
               {digit}
@@ -198,7 +199,7 @@ function KeypadKey({
   return (
     <Button
       variant="outline"
-      className="h-14 rounded-2xl font-serif text-greeting"
+      className="h-14 rounded-2xl font-serif text-greeting short:h-11"
       disabled={disabled}
       onClick={onPress}
       aria-label={label}
