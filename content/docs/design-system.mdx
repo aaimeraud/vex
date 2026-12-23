@@ -21,12 +21,12 @@ Le thème clair ou sombre suit toujours le système.
 | `--muted-foreground` | `text-muted-foreground` | texte secondaire |
 | `--border` | `border-border` | traits fins entre les zones |
 | `--input` | `border-input` | bord des champs, plus marqué (3:1 sur son fond) |
-| `--muted` | `bg-muted` | fond doux, dont la bulle de ses messages |
+| `--muted` | `bg-muted` | fond doux, dont la bulle des messages qu’on a écrits |
 | `--sidebar-accent` | `bg-sidebar-accent` | ligne ouverte ou survolée d’une liste |
 | `--destructive` | `text-destructive` | erreurs |
 | `--palette-*` | (aucune) | la palette de référence, à ne pas utiliser directement |
 
-Les surfaces sont **pleines** : ni verre, ni flou, ni ombre sur les écrans. `color-scheme: light dark` fait suivre le thème aux barres de défilement.
+Les surfaces sont **pleines** : ni verre ni ombre sur les panneaux. Les ombres restent sur ce qui flotte (réglages, dialogues, résultats de recherche) et le flou derrière (écran de verrouillage, fond des dialogues). `color-scheme: light dark` fait suivre le thème aux barres de défilement.
 
 Les autres couleurs (`--primary`, `--ring`, `--sidebar-*`…) sont celles de [shadcn](https://ui.shadcn.com/docs/theming).
 
@@ -104,7 +104,8 @@ Un bouquet de fleurs est dessiné en **tramage** : chaque pixel prend l’un de 
 - Le rythme du balancement vient du token `--duration-bouquet-sway`.
 - Une fleur qui ne se charge pas est loguée dans la console, et le bouquet se dessine sans elle.
 - Le canvas est décoratif (`aria-hidden`) et ne reçoit aucun clic.
-- `PanelBouquet` est placé à `z-index: -1` (`-z-1`). Le panneau qui le contient doit donc créer son propre contexte d’empilement (la classe `isolate`), sinon il passe derrière la page. `Panel` le fait déjà. Aucun texte n’est posé directement sur les fleurs.
+- Sur un écran très bas (`short:`), la bande des listes disparaît. Le bouquet de l’accueil aussi, quand il serait au-dessus du contenu.
+- `PanelBouquet` est placé à `z-index: -1` (`-z-1`). Son conteneur doit donc créer son propre contexte d’empilement (la classe `isolate`), sinon il passe derrière la page. L’écran de verrouillage et la zone principale de la doc le font déjà. Aucun texte n’est posé directement sur les fleurs.
 
 | Token | Classe | Rôle |
 | -- | -- | -- |
@@ -112,7 +113,7 @@ Un bouquet de fleurs est dessiné en **tramage** : chaque pixel prend l’un de 
 | `--bouquet-top-height` | `h-(--bouquet-top-height)` | hauteur du bouquet encadré quand il est au-dessus du contenu |
 | `--bouquet-band-height` | `h-(--bouquet-band-height)` | hauteur de la bande de fleurs d’une liste |
 
-**Si c’est trop lourd sur un téléphone** : passer `motion={false}` (bouquet fixe, une seule image calculée).
+**Si c’est trop lourd sur un téléphone** : passer `motion={false}` aux `<Dither>` de `bouquet.tsx` (bouquet fixe, une seule image calculée).
 
 ## Avatars
 
