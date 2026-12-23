@@ -58,7 +58,7 @@ export function AdminShell({
           <PushOnLaunch toAnswer={inboxSections(rows).toAnswer.length} />
           {/* The list lies on the page, like the user's. */}
           <div
-            className={cn(PANEL, "w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
+            className={cn(PANEL, "relative w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
           >
             <header className="flex items-center gap-2 px-5 pt-6 pb-3">
               <span className="font-serif text-greeting leading-none lowercase">vex</span>
