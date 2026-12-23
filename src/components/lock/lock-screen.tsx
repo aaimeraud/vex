@@ -19,7 +19,6 @@ import { Button } from "@/components/ui/button";
 import { signOut } from "@/lib/auth/actions";
 import { verifyLockCode } from "@/lib/lock/actions";
 import { CODE_LENGTH } from "@/lib/lock/lock";
-import { clearLock } from "@/lib/lock/storage";
 import type { ParticipantProfile } from "@/lib/profile/profile";
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
@@ -40,8 +39,7 @@ export function LockScreen({ me, onUnlock }: { me: ParticipantProfile; onUnlock:
   const [forgetting, setForgetting] = useState(false);
 
   const leave = useCallback(() => {
-    // The next sign-in starts unlocked.
-    clearLock(Date.now());
+    // The lock is not lifted here: only a password sign-in does it.
     // A full load, not router.push: the signed-out session must reach the
     // proxy and the layouts afresh.
     window.location.replace("/login");
@@ -164,7 +162,7 @@ export function LockScreen({ me, onUnlock }: { me: ParticipantProfile; onUnlock:
             <Button
               variant="destructive"
               onClick={async () => {
-                clearLock(Date.now());
+                // Still locked: offline or slow, the session is still open.
                 try {
                   await signOut();
                 } catch (error) {
