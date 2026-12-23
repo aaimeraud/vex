@@ -16,13 +16,19 @@ Le thème clair ou sombre suit toujours le système.
 
 | Token | Classe | Rôle |
 | -- | -- | -- |
-| `--page` | `bg-page` | fond de la page, derrière le verre |
+| `--page` | `bg-page` | fond de la page et des listes posées dessus |
 | `--background`, `--foreground` | `bg-background`, `text-foreground` | fond et texte des surfaces |
 | `--muted-foreground` | `text-muted-foreground` | texte secondaire |
+| `--border` | `border-border` | traits fins entre les zones |
+| `--input` | `border-input` | bord des champs, plus marqué (3:1 sur son fond) |
+| `--muted` | `bg-muted` | fond doux, dont la bulle de ses messages |
+| `--sidebar-accent` | `bg-sidebar-accent` | ligne ouverte ou survolée d’une liste |
 | `--destructive` | `text-destructive` | erreurs |
 | `--palette-*` | (aucune) | la palette de référence, à ne pas utiliser directement |
 
-Les autres couleurs (`--primary`, `--border`, `--sidebar-*`…) sont celles de [shadcn](https://ui.shadcn.com/docs/theming).
+Les surfaces sont **pleines** : ni verre, ni flou, ni ombre sur les écrans. `color-scheme: light dark` fait suivre le thème aux barres de défilement.
+
+Les autres couleurs (`--primary`, `--ring`, `--sidebar-*`…) sont celles de [shadcn](https://ui.shadcn.com/docs/theming).
 
 ## Encres des moments de la journée
 
@@ -30,7 +36,7 @@ Le moment (matin, journée, soir, nuit) dépend de l’heure de l’appareil. Un
 
 | Moment | Heures | Encre claire | Encre sombre |
 | -- | -- | -- | -- |
-| `matin` | 5 h – 11 h | rouge | rouge clair |
+| `matin` | 5 h – 11 h | rouge (accent plus foncé) | rouge clair |
 | `journee` | 11 h – 17 h | bleu nuit | bleu clair |
 | `soir` | 17 h – 22 h | prune | prune claire |
 | `nuit` | 22 h – 5 h | bleu nuit, points jaunes | jaune |
@@ -52,9 +58,15 @@ Chaque moment définit trois tokens, `--ink-<moment>-solid`, `-dots` et `-accent
 
 Tout dérive de `--radius` (0,625 rem) : `rounded-sm` à `rounded-4xl`.
 
+## Panneaux
+
+Le composant `Panel` (`src/components/panel.tsx`) : un fond plein, un trait fin, `rounded-2xl`. La liste, elle, est posée sur la page sans cadre.
+
 ## Espacements
 
-L’échelle de Tailwind (`--spacing`, 0,25 rem), plus `--spacing-panel` (8 px) pour la marge autour des panneaux en verre : `p-panel`, `m-panel`, `gap-panel`.
+L’échelle de Tailwind (`--spacing`, 0,25 rem), plus `--spacing-panel` (8 px) pour la marge autour des panneaux : `p-panel`, `m-panel`, `gap-panel`.
+
+`--container-split` (45 rem) est la largeur de panneau à partir de laquelle l’accueil passe en deux colonnes (`@container` puis `@split:`). La variante `short:` vise un écran de moins de 30 rem de haut, un téléphone tenu à l’horizontale.
 
 ## Typographie
 
@@ -67,29 +79,16 @@ L’échelle de Tailwind (`--spacing`, 0,25 rem), plus `--spacing-panel` (8 px) 
 | `--text-greeting` | `text-greeting` | salutation sur mobile |
 | `--text-greeting-lg` | `text-greeting-lg` | salutation sur desktop |
 
-## Verre
-
-| Token | Classe | Rôle |
-| -- | -- | -- |
-| `--glass-blur` | `backdrop-blur-glass` | flou fort du panneau |
-| `--glass-blur-soft` | `backdrop-blur-glass-soft` | flou modéré |
-| `--glass-veil` | `bg-glass-veil` | voile sombre sur le bouquet |
-| `--glass-veil-light` | `bg-glass-veil-light` | voile clair sur la page |
-| `--glass-edge` | `border-glass-edge` | bord lumineux |
-| `--glass-highlight`, `--glass-shadow` | `shadow-glass` | reflet du haut et ombre portée |
-
-Le composant `GlassPanel` (`src/components/glass-panel.tsx`) les assemble.
-
 ## Bouquet tramé
 
-Derrière les panneaux, un bouquet de fleurs est dessiné en **tramage** : chaque pixel prend l’un de deux tons seulement. Par défaut, les fleurs sont à l’encre du moment (`--ink-solid`) sur un fond clair (`--ink-dots`). Une matrice de Bayer 4 × 4 choisit pour chaque pixel un seuil différent, si bien qu’un gris moyen devient un motif régulier de points. On appelle cela le [tramage ordonné](https://en.wikipedia.org/wiki/Ordered_dithering).
+Un bouquet de fleurs est dessiné en **tramage** : chaque pixel prend l’un de deux tons seulement. Par défaut, les fleurs sont à l’encre du moment (`--ink-solid`) sur un fond clair (`--ink-dots`). Une matrice de Bayer 4 × 4 choisit pour chaque pixel un seuil différent, si bien qu’un gris moyen devient un motif régulier de points. On appelle cela le [tramage ordonné](https://en.wikipedia.org/wiki/Ordered_dithering).
 
 | Fichier | Rôle |
 | -- | -- |
 | `src/lib/dither.ts` | le calcul, pur et testé : une image RGBA en deux tons |
 | `src/components/dither/dither.tsx` | `<Dither>` : compose les images sur un canvas, les fait bouger, puis les trame |
 | `src/components/dither/bouquets.ts` | la position de chaque fleur (`PANEL_BOUQUET`, `LIST_BOUQUET`) |
-| `src/components/dither/bouquet.tsx` | `PanelBouquet` (le fond d’un panneau) et `ListBouquet` (le bas d’une liste) |
+| `src/components/dither/bouquet.tsx` | `FramedBouquet` (encadré, à côté ou au-dessus du contenu : accueil, connexion), `ListBouquet` (la bande au-dessus du pied d’une liste) et `PanelBouquet` (le fond d’un écran : verrouillage, accueil de la doc) |
 | `public/flowers/*.webp` | les fleurs détourées, en WebP de 400 px |
 
 ```tsx
@@ -101,21 +100,19 @@ Derrière les panneaux, un bouquet de fleurs est dessiné en **tramage** : chaqu
 ```
 
 - Les deux tons sont des couleurs CSS, donc des tokens. `<Dither>` les relit quand le thème ou le moment change.
-- Le mouvement s’arrête avec `prefers-reduced-motion` : le bouquet reste fixe. Il s’arrête aussi quand le canvas sort de l’écran, et sous le voile d’une conversation.
+- Le mouvement s’arrête avec `prefers-reduced-motion` : le bouquet reste fixe. Il s’arrête aussi quand le canvas sort de l’écran, et sous le voile de l’écran de verrouillage.
 - Le rythme du balancement vient du token `--duration-bouquet-sway`.
 - Une fleur qui ne se charge pas est loguée dans la console, et le bouquet se dessine sans elle.
 - Le canvas est décoratif (`aria-hidden`) et ne reçoit aucun clic.
-- Le bouquet est placé à `z-index: -1` (`-z-1`). Le panneau qui le contient doit donc créer son propre contexte d’empilement (la classe `isolate`), sinon il passe derrière la page. `GlassPanel` et le panneau intérieur de la barre latérale le font déjà.
+- `PanelBouquet` est placé à `z-index: -1` (`-z-1`). Le panneau qui le contient doit donc créer son propre contexte d’empilement (la classe `isolate`), sinon il passe derrière la page. `Panel` le fait déjà. Aucun texte n’est posé directement sur les fleurs.
 
 | Token | Classe | Rôle |
 | -- | -- | -- |
-| `--bouquet-veil` | `bg-bouquet-veil` | voile à 60 % sur le bouquet, dans une conversation |
-| `--bouquet-veil-strong` | `bg-bouquet-veil-strong` | voile plus sombre là où le texte est posé sans carte (accueil sur téléphone) |
-| `--on-bouquet`, `--on-bouquet-muted` | `text-on-bouquet`, `text-on-bouquet-muted` | texte posé sur le bouquet |
-| `--on-bouquet-shadow` | `text-shadow-bouquet` | ombre qui garde ce texte lisible sur les points |
-| `--bouquet-rise-mask`, `--bouquet-rise-height` | (aucune) | fondu vers le haut du bouquet de la liste |
+| `--bouquet-veil`, `--bouquet-veil-blur` | `bg-bouquet-veil`, `backdrop-blur-bouquet-veil` | voile sur le bouquet de l’écran de verrouillage |
+| `--bouquet-top-height` | `h-(--bouquet-top-height)` | hauteur du bouquet encadré quand il est au-dessus du contenu |
+| `--bouquet-band-height` | `h-(--bouquet-band-height)` | hauteur de la bande de fleurs d’une liste |
 
-**Si c’est trop lourd sur un téléphone** : passer `motion={false}` (bouquet fixe, une seule image calculée) et remplacer `backdrop-blur-glass-soft` par `backdrop-blur-xs` dans `PanelBouquet`.
+**Si c’est trop lourd sur un téléphone** : passer `motion={false}` (bouquet fixe, une seule image calculée).
 
 ## Avatars
 
@@ -168,10 +165,10 @@ Une durée s’utilise avec la syntaxe des variables de Tailwind : `duration-(--
 
 ## Ajouter un token
 
-1. Choisis un nom qui dit le **rôle**, pas la valeur : `--glass-edge`, pas `--white-20`.
+1. Choisis un nom qui dit le **rôle**, pas la valeur : `--input`, pas `--grey-300`.
 2. Ajoute-le sur `:root` dans `globals.css`. S’il change en thème sombre, redéfinis-le dans le bloc `@media (prefers-color-scheme: dark)`.
 3. S’il doit devenir une classe, expose-le dans le thème :
-   - dans `@theme inline` s’il dépend du thème ou du moment (`--color-glass-edge: var(--glass-edge)`) ;
+   - dans `@theme inline` s’il dépend du thème ou du moment (`--color-page: var(--page)`) ;
    - dans `@theme` s’il est fixe (`--spacing-panel: 0.5rem`).
 
    Le préfixe donne la famille de classes : `--color-*` pour `bg-`, `text-`, `border-` ; `--radius-*` pour `rounded-` ; `--blur-*` pour `blur-` et `backdrop-blur-` ; `--text-*` pour les tailles ; `--ease-*` pour les courbes. Voir la [doc des variables de thème de Tailwind](https://tailwindcss.com/docs/theme).
