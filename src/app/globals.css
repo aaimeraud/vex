@@ -314,7 +314,7 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans;
@@ -395,6 +395,10 @@
   }
   & :is(h1, h2, h3, h4, h5, h6) {
     font-weight: var(--font-weight-semibold);
+  }
+  /* `anywhere` above lets a narrow table split a column title mid-word. */
+  & th {
+    overflow-wrap: normal;
   }
   & strong {
     font-weight: var(--font-weight-semibold);
