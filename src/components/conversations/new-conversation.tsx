@@ -37,7 +37,7 @@ export function NewConversation() {
         <SidebarTrigger className="size-11 md:size-7" />
       </header>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto @split:flex-row @split:overflow-hidden">
-        <FramedBouquet className="mx-3 h-(--bouquet-top-height) shrink-0 @split:order-last @split:mr-3 @split:mb-3 @split:ml-0 @split:h-auto @split:w-2/5" />
+        <FramedBouquet className="mx-3 h-(--bouquet-top-height) shrink-0 @max-split:short:hidden @split:order-last @split:mr-3 @split:mb-3 @split:ml-0 @split:h-auto @split:w-2/5" />
         <div className="flex flex-1 flex-col px-4 pt-6 pb-2 @split:min-h-0 @split:overflow-y-auto @split:px-10">
           <div className="flex w-full max-w-md flex-1 flex-col gap-6 @split:mx-auto @split:my-auto @split:flex-none">
             <div className="flex min-h-24 flex-col gap-3">

@@ -67,7 +67,8 @@ export function Composer({
 
   return (
     <div className="flex flex-col gap-2">
-      <InputGroup className="rounded-3xl bg-background dark:bg-background">
+      {/* The idle send button is disabled: that must not dim the whole field. */}
+      <InputGroup className="rounded-3xl bg-background has-disabled:bg-background has-disabled:opacity-100 dark:bg-background dark:has-disabled:bg-background">
         <InputGroupTextarea
           aria-label={placeholder}
           autoFocus={autoFocus}
