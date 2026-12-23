@@ -14,7 +14,7 @@ Vex tourne sur [Vercel](https://vercel.com/docs) (l’app Next.js) et sur [Supab
 | Clé | Rôle |
 | -- | -- |
 | `regions: ["dub1"]` | les fonctions tournent à Dublin, près de la région du projet Supabase |
-| `git.deploymentEnabled` | `"*": false` puis `"main": true` : seule `main` déploie, il n’y a pas de previews |
+| `git.deploymentEnabled` | `"**": false` puis `"main": true` : seule `main` déploie, il n’y a pas de previews |
 | `crons` | un appel par jour à `/api/cron/keep-alive` |
 
 Le cron existe parce qu’un projet Supabase gratuit se met en pause après une semaine sans activité. La route (`src/app/api/cron/keep-alive/route.ts`) vérifie l’en-tête `Authorization: Bearer <CRON_SECRET>` que Vercel envoie, puis fait une seule petite lecture (un comptage, sans aucune ligne). Sans le bon secret, elle répond 401. Le proxy ne tourne pas sur `/api/cron/` : sans cela, un appel sans session serait renvoyé vers `/login`. Voir la [doc des cron jobs de Vercel](https://vercel.com/docs/cron-jobs/manage-cron-jobs).
