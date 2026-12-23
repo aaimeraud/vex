@@ -63,7 +63,7 @@ export function Thread({
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
       <MessageScroller className="flex-1">
         <MessageScrollerViewport>
-          <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-8 px-5 pt-10 pb-14 md:px-6">
+          <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-8 px-5 pt-10 pb-14 md:px-6 short:gap-4 short:pt-3 short:pb-4">
             {messages.map((message, index) => {
               const date = new Date(message.createdAt);
               const previous = messages[index - 1];
