@@ -130,7 +130,7 @@ function OwnMessage({
         {editing ? (
           <MessageEditor messageId={message.id} body={message.body} onClose={() => setEditing(false)} />
         ) : (
-          <div className="max-w-4/5 min-w-0 rounded-2xl rounded-br-md border border-glass-edge bg-glass-veil-light px-4 py-3 leading-relaxed shadow-glass backdrop-blur-glass-soft">
+          <div className="max-w-4/5 min-w-0 rounded-2xl rounded-br-md bg-muted px-4 py-3 leading-relaxed">
             <Markdown>{message.body}</Markdown>
           </div>
         )}

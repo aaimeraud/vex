@@ -5,7 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
 
 import { PanelBouquet } from "@/components/dither/bouquet";
-import { GlassPanel } from "@/components/glass-panel";
+import { Panel } from "@/components/panel";
 import { Avatar } from "@/components/profile/avatar";
 import {
   AlertDialog,
@@ -102,7 +102,7 @@ export function LockScreen({ me, onUnlock }: { me: ParticipantProfile; onUnlock:
   return (
     <div className="fixed inset-0 isolate flex items-center justify-center bg-ink p-panel">
       <PanelBouquet veiled />
-      <GlassPanel className="flex w-full max-w-sm flex-col items-center gap-6 px-6 py-10">
+      <Panel className="flex w-full max-w-sm flex-col items-center gap-6 px-6 py-10">
         <Avatar profile={me} size="lg" />
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="font-serif text-greeting leading-none">{me.name}</h1>
@@ -149,7 +149,7 @@ export function LockScreen({ me, onUnlock }: { me: ParticipantProfile; onUnlock:
         <Button variant="link" size="sm" onClick={() => setForgetting(true)}>
           {fr("Code oublié ?")}
         </Button>
-      </GlassPanel>
+      </Panel>
 
       <AlertDialog open={forgetting} onOpenChange={setForgetting}>
         <AlertDialogContent>

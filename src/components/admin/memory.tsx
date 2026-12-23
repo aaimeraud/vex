@@ -3,7 +3,7 @@
 import { BrainIcon, XIcon } from "lucide-react";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 
-import { GlassPanel } from "@/components/glass-panel";
+import { Panel } from "@/components/panel";
 import { Markdown } from "@/components/markdown/markdown";
 import {
   AlertDialog,
@@ -170,11 +170,11 @@ export function MemoryPanel({ subject, className }: { subject: MemorySubject; cl
   return (
     <>
       {panelOpen && (
-        <GlassPanel className={cn(className, "hidden lg:flex")}>
+        <Panel className={cn(className, "hidden lg:flex")}>
           <aside aria-label={fr("Mémoire")} className="flex min-h-0 flex-1 flex-col">
             <MemoryEditor subject={subject} inSheet={false} />
           </aside>
-        </GlassPanel>
+        </Panel>
       )}
       {!wide && (
         <Sheet open={sheetOpen} onOpenChange={(next) => (next ? undefined : requestClose())}>
@@ -240,7 +240,7 @@ function MemoryEditor({ subject, inSheet }: { subject: MemorySubject; inSheet: b
               disabled={unavailable}
               className={cn(
                 "rounded-full px-3 py-1",
-                mode === value ? "bg-background shadow-glass" : "text-muted-foreground hover:text-foreground",
+                mode === value ? "bg-background ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {value === "read" ? fr("Lire") : fr("Modifier")}

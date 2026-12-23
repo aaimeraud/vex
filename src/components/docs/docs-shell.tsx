@@ -44,7 +44,7 @@ export function DocsShell({ index, children }: { index: DocsIndex; children: Rea
     <DocsIndexContext value={index}>
       <SidebarProvider className="h-svh overflow-hidden">
         <DocsSidebar />
-        <SidebarInset className="isolate m-panel h-[calc(100svh-2*var(--spacing-panel))] overflow-hidden rounded-2xl border border-glass-edge bg-glass-veil-light shadow-glass backdrop-blur-glass md:ml-0">
+        <SidebarInset className="isolate m-panel h-[calc(100svh-2*var(--spacing-panel))] overflow-hidden rounded-2xl border border-border md:ml-0">
           {children}
         </SidebarInset>
       </SidebarProvider>
@@ -112,7 +112,8 @@ function DocsSidebar() {
 export function DocsPageHeader({ onBouquet = false }: { onBouquet?: boolean }) {
   return (
     <header className="flex h-14 shrink-0 items-center px-4">
-      <SidebarTrigger className={onBouquet ? "text-on-bouquet" : undefined} />
+      {/* Over flowers, the button needs its own ground. */}
+      <SidebarTrigger className={onBouquet ? "rounded-full bg-background" : undefined} />
     </header>
   );
 }

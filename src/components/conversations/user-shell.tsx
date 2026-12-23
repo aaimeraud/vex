@@ -1,9 +1,7 @@
 "use client";
 
-import { useSelectedLayoutSegment } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { PanelBouquet } from "@/components/dither/bouquet";
 import { LiveRefresh } from "@/components/live-refresh";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import type { ParticipantProfile } from "@/lib/profile/profile";
@@ -27,16 +25,12 @@ export function UserShell({
   profiles: Readonly<Record<string, ParticipantProfile>>;
   children: ReactNode;
 }) {
-  // "c" in a conversation: the bouquet is veiled for reading.
-  const inConversation = useSelectedLayoutSegment() === "c";
-
   return (
     <TypingProvider selfId={selfId} profiles={profiles} conversationIds={conversations.map((c) => c.id)}>
       <SidebarProvider className="h-svh overflow-hidden">
         <LiveRefresh home="/" />
         <ConversationList conversations={conversations} me={me} />
-        <SidebarInset className="isolate m-panel h-[calc(100svh-2*var(--spacing-panel))] overflow-hidden rounded-2xl border border-glass-edge bg-ink shadow-glass md:ml-0">
-          <PanelBouquet veiled={inConversation} />
+        <SidebarInset className="isolate m-panel h-[calc(100svh-2*var(--spacing-panel))] overflow-hidden rounded-2xl border border-border md:ml-0">
           {children}
         </SidebarInset>
       </SidebarProvider>

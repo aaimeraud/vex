@@ -67,7 +67,7 @@ export function Composer({
 
   return (
     <div className="flex flex-col gap-2">
-      <InputGroup className="rounded-3xl border-glass-edge bg-glass-veil-light shadow-glass backdrop-blur-glass">
+      <InputGroup className="rounded-3xl bg-background dark:bg-background">
         <InputGroupTextarea
           aria-label={placeholder}
           autoFocus={autoFocus}
