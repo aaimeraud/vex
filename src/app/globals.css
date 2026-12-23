@@ -72,7 +72,7 @@
   --border: #e5e0d8;
   /* Border of the fields: darker than lines, 3:1 on its ground. */
   --input: #8b877f;
-  --ring: oklch(0.708 0 0);
+  --ring: #5f606a;
   --sidebar: var(--page);
   --sidebar-foreground: #17181d;
   --sidebar-primary: #17181d;
@@ -80,7 +80,7 @@
   --sidebar-accent: #ece9e2;
   --sidebar-accent-foreground: #17181d;
   --sidebar-border: #e5e0d8;
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar-ring: #5f606a;
 
   /* Inks of the four moments of the day (light): solid ground, dither dots,
      accent for buttons, unread dots and the typing mark. */
