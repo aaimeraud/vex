@@ -63,7 +63,7 @@ export function Thread({
     <MessageScrollerProvider autoScroll defaultScrollPosition="end">
       <MessageScroller className="flex-1">
         <MessageScrollerViewport>
-          <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-8 px-5 pt-10 pb-14 md:px-6">
+          <MessageScrollerContent className="mx-auto w-full max-w-2xl gap-8 px-5 pt-10 pb-14 md:px-6 short:gap-4 short:pt-3 short:pb-4">
             {messages.map((message, index) => {
               const date = new Date(message.createdAt);
               const previous = messages[index - 1];
@@ -130,7 +130,7 @@ function OwnMessage({
         {editing ? (
           <MessageEditor messageId={message.id} body={message.body} onClose={() => setEditing(false)} />
         ) : (
-          <div className="max-w-4/5 min-w-0 rounded-2xl rounded-br-md border border-glass-edge bg-glass-veil-light px-4 py-3 leading-relaxed shadow-glass backdrop-blur-glass-soft">
+          <div className="max-w-4/5 min-w-0 rounded-2xl rounded-br-md bg-muted px-4 py-3 leading-relaxed">
             <Markdown>{message.body}</Markdown>
           </div>
         )}

@@ -10,9 +10,9 @@ export default function DocsHome() {
       <PanelBouquet />
       <DocsPageHeader onBouquet />
       <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24">
-        <div className="flex w-full max-w-xl flex-col items-center gap-8 rounded-4xl border border-glass-edge bg-bouquet-veil-strong p-8 text-on-bouquet shadow-glass backdrop-blur-glass text-shadow-bouquet">
+        <div className="flex w-full max-w-xl flex-col items-center gap-8 rounded-4xl border border-border bg-card p-8 text-card-foreground">
           <div className="flex flex-col items-center gap-3 text-center">
-            <p className="font-mono text-meta tracking-widest text-on-bouquet-muted uppercase">{fr("vex · docs")}</p>
+            <p className="font-mono text-meta tracking-widest text-muted-foreground uppercase">{fr("vex · docs")}</p>
             <h1 className="font-serif text-greeting md:text-greeting-lg">{/* The ticket's own wording: a wink, kept in English. */}
               {fr("Surf the docs")}</h1>
           </div>

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { ListBouquet } from "@/components/dither/bouquet";
-import { GlassPanel } from "@/components/glass-panel";
+import { Panel } from "@/components/panel";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LockButton } from "@/components/lock/lock-button";
 import { ProfileSettings } from "@/components/profile/profile-settings";
@@ -56,28 +56,29 @@ export function AdminShell({
         <div className="flex h-svh gap-panel overflow-hidden p-panel pt-[max(var(--spacing-panel),env(safe-area-inset-top))]">
           <LiveRefresh home="/admin" />
           <PushOnLaunch toAnswer={inboxSections(rows).toAnswer.length} />
-          <GlassPanel
-            className={cn(PANEL, "w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
+          {/* The list lies on the page, like the user's. */}
+          <div
+            className={cn(PANEL, "relative w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
           >
-            <ListBouquet />
             <header className="flex items-center gap-2 px-5 pt-6 pb-3">
               <span className="font-serif text-greeting leading-none lowercase">vex</span>
-              <span className="rounded-full bg-muted px-1.5 font-mono text-meta tracking-widest uppercase">
-                {fr("admin")}
+              <span className="rounded-full border border-border px-2 text-meta">
+                {fr("Admin")}
               </span>
               <LockButton className="ml-auto" />
             </header>
             <nav aria-label={fr("Conversations")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
               <InboxList rows={rows} />
             </nav>
+            <ListBouquet />
             <footer className="flex items-center justify-between gap-2 px-4 pb-4">
               <ProfileSettings me={me} notifications className="flex-1" />
               <SignOutButton />
             </footer>
-          </GlassPanel>
-          <GlassPanel className={cn(PANEL, "flex-1", !conversationOpen && "hidden md:flex")}>
+          </div>
+          <Panel className={cn(PANEL, "flex-1", !conversationOpen && "hidden md:flex")}>
             <main className="flex min-h-0 flex-1 flex-col">{children}</main>
-          </GlassPanel>
+          </Panel>
           {conversationOpen && ownerId !== undefined && (
             <MemoryPanel
               subject={{ userId: ownerId, userName: profiles[ownerId]?.name }}

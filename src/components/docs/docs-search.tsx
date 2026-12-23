@@ -72,14 +72,14 @@ export function DocsSearch({ autoFocus = false, compact = false }: { autoFocus?:
         onBlur={() => setFocused(false)}
         autoFocus={autoFocus}
         className={cn(
-          "w-full rounded-full border border-glass-edge bg-background text-foreground shadow-glass outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50 text-shadow-none",
+          "w-full rounded-full border border-input bg-background text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
           compact ? "h-9 pr-3 pl-10 text-sm" : "h-12 pr-4 pl-11 text-base",
         )}
       />
       {open && results.length === 0 && (
         <p
           role="status"
-          className="absolute inset-x-0 top-full z-20 mt-2 rounded-2xl border border-border bg-popover px-4 py-3 text-sm text-muted-foreground shadow-glass text-shadow-none"
+          className="absolute inset-x-0 top-full z-20 mt-2 rounded-2xl border border-border bg-popover px-4 py-3 text-sm text-muted-foreground shadow-md"
         >
           {fr("Aucun résultat.")}
         </p>
@@ -89,7 +89,7 @@ export function DocsSearch({ autoFocus = false, compact = false }: { autoFocus?:
           id={listId}
           role="listbox"
           aria-label={fr("Résultats")}
-          className="absolute inset-x-0 top-full z-20 mt-2 flex max-h-80 flex-col overflow-y-auto rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-glass text-shadow-none"
+          className="absolute inset-x-0 top-full z-20 mt-2 flex max-h-80 flex-col overflow-y-auto rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-md"
         >
           {results.map((result, i) => (
               <li

@@ -15,9 +15,10 @@ export const PANEL_BOUQUET: readonly Layer[] = [
   { src: "/flowers/orchidee.webp", x: 1.0, y: 0.9, size: 0.42, rotate: 8 },
 ];
 
-/** A smaller bunch rising from the bottom of a list (tall, narrow canvas). */
+/** The band of a list (wide, short canvas). */
 export const LIST_BOUQUET: readonly Layer[] = [
-  { src: "/flowers/orchidee-rose.webp", x: 0.9, y: 0.55, size: 0.55, rotate: -18 },
-  { src: "/flowers/hibiscus.webp", x: 0.15, y: 0.75, size: 0.7, rotate: 22 },
-  { src: "/flowers/cerisier.webp", x: 0.6, y: 0.95, size: 0.5, rotate: 6 },
+  { src: "/flowers/hibiscus.webp", x: 0.12, y: 0.7, size: 0.62, rotate: 22 },
+  { src: "/flowers/orchidee.webp", x: 0.36, y: 0.35, size: 0.46, rotate: -8 },
+  { src: "/flowers/cerisier.webp", x: 0.58, y: 0.7, size: 0.5, rotate: 6 },
+  { src: "/flowers/orchidee-rose.webp", x: 0.86, y: 0.45, size: 0.55, rotate: -18 },
 ];

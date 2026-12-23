@@ -1,6 +1,6 @@
 "use client";
 
-import { code } from "@streamdown/code";
+import { createCodePlugin } from "@streamdown/code";
 import { useEffect, useState, type ComponentProps } from "react";
 import {
   Streamdown,
@@ -14,6 +14,9 @@ import {
 
 import { fr } from "@/lib/typography";
 import { cn } from "@/lib/utils";
+
+// The default dark theme greys comments below 4.5:1 on our code background.
+const code = createCodePlugin({ themes: ["github-light", "github-dark-default"] });
 
 // Every Markdown of the app goes through this component: messages, earlier
 // versions, the responder's memory. The configuration is explicit, because

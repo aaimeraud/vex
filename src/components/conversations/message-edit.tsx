@@ -70,7 +70,7 @@ export function MessageEditor({
         aria-describedby={error === null ? undefined : errorId}
         disabled={pending}
         autoFocus
-        className="bg-glass-veil-light"
+        className="bg-background dark:bg-background"
       />
       {error !== null && (
         <span id={errorId} role="alert" className="text-meta text-destructive">

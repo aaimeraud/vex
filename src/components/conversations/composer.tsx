@@ -66,8 +66,9 @@ export function Composer({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <InputGroup className="rounded-3xl border-glass-edge bg-glass-veil-light shadow-glass backdrop-blur-glass">
+    <div className="flex flex-col gap-2 short:gap-0">
+      {/* The idle send button is disabled: that must not dim the whole field. */}
+      <InputGroup className="rounded-3xl bg-background has-disabled:bg-background has-disabled:opacity-100 dark:bg-background dark:has-disabled:bg-background short:has-[>[data-align=block-end]]:flex-row short:has-[>[data-align=block-end]]:items-end">
         <InputGroupTextarea
           aria-label={placeholder}
           autoFocus={autoFocus}
@@ -79,9 +80,9 @@ export function Composer({
           }}
           onKeyDown={onKeyDown}
           rows={tall ? 2 : 1}
-          className={cn("max-h-48 px-5 pt-4 text-base md:text-sm", tall ? "min-h-20" : "min-h-12")}
+          className={cn("max-h-48 px-5 pt-4 text-base md:text-sm short:max-h-24 short:min-h-11 short:py-3", tall ? "min-h-20" : "min-h-12")}
         />
-        <InputGroupAddon align="block-end" className="justify-end px-3 pb-3">
+        <InputGroupAddon align="block-end" className="justify-end px-3 pb-3 short:w-auto short:pb-2">
           <InputGroupButton
             size="icon-sm"
             className="rounded-full bg-ink-accent text-on-accent hover:bg-ink-accent hover:opacity-90 disabled:bg-muted disabled:text-muted-foreground"
@@ -93,7 +94,7 @@ export function Composer({
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      <p role="alert" aria-live="polite" className="min-h-5 px-5 text-meta text-destructive">
+      <p role="alert" aria-live="polite" className="min-h-5 px-5 text-meta text-destructive short:min-h-0">
         {error}
       </p>
     </div>

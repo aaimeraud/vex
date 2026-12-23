@@ -56,7 +56,7 @@ export function ReplyView({
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 md:px-4">
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 md:px-4 short:h-11">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -87,7 +87,7 @@ export function ReplyView({
       <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
       <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} />
       <TypingLine conversationId={conversationId} />
-      <div className="mx-auto w-full max-w-2xl px-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] md:px-6">
+      <div className="mx-auto w-full max-w-2xl px-3 pb-[max(--spacing(3),env(safe-area-inset-bottom))] md:px-6 short:pb-[max(--spacing(1),env(safe-area-inset-bottom))]">
         <Composer
           onSend={send}
           onDraftChange={onDraftChange}

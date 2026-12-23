@@ -41,7 +41,7 @@ export function ConversationView({
 
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 short:h-11">
         <SidebarTrigger />
         {/* key: a field left open never follows to another conversation. */}
         <ConversationTitle key={conversationId} conversationId={conversationId} title={title} />
@@ -50,7 +50,7 @@ export function ConversationView({
       <ReadMarker conversationId={conversationId} latestMessageId={messages.at(-1)?.id ?? null} />
       <Thread key={conversationId} messages={messages} readReceiptId={readReceiptId} copyReplies />
       <TypingLine conversationId={conversationId} />
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-1 px-5 pb-[max(--spacing(4),env(safe-area-inset-bottom))] md:px-6">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-1 px-5 pb-[max(--spacing(4),env(safe-area-inset-bottom))] md:px-6 short:gap-0 short:pb-[max(--spacing(1),env(safe-area-inset-bottom))]">
         <Composer onSend={send} onDraftChange={onDraftChange} placeholder={fr("Écrire à Vex…")} />
         <Disclaimer />
       </div>
