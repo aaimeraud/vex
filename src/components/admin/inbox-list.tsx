@@ -92,7 +92,7 @@ function Section({
 
   return (
     <section>
-      <h2 className="flex items-center gap-2 px-3 pb-1.5 font-mono text-meta tracking-widest uppercase">
+      <h2 className="flex items-center gap-2 px-3 pb-1.5 text-meta font-medium">
         <span className={accent ? "text-ink-accent" : "text-muted-foreground"}>{label}</span>
         <span className="text-muted-foreground tabular-nums">{rows.length}</span>
       </h2>

@@ -37,14 +37,16 @@ export function PanelBouquet({ veiled = false }: { veiled?: boolean }) {
   );
 }
 
-/** A few flowers rising from the bottom of a list and fading upwards. */
+/**
+ * The flower band of a list, above its footer. It takes its own room, so rows
+ * stop above it; a phone held sideways has none to spare.
+ */
 export function ListBouquet() {
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 bottom-0 -z-1 h-(--bouquet-rise-height) mask-(--bouquet-rise-mask)"
-    >
-      <Dither layers={LIST_BOUQUET} />
+    <div aria-hidden="true" className="pointer-events-none relative mx-2 mb-2 h-(--bouquet-band-height) shrink-0 overflow-hidden rounded-lg short:hidden">
+      <div className="absolute inset-0">
+        <Dither layers={LIST_BOUQUET} />
+      </div>
     </div>
   );
 }

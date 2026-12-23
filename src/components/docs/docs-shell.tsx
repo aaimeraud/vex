@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, use, type ReactNode } from "react";
 
-import { ListBouquet } from "@/components/dither/bouquet";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -62,7 +61,6 @@ function DocsSidebar() {
 
   return (
     <Sidebar variant="floating" collapsible="offcanvas">
-      <ListBouquet />
       <SidebarHeader className="gap-4 px-4 pt-6 pb-2">
         <div className="flex items-center justify-between">
           <Link href="/docs" onClick={close} className="flex items-baseline gap-2 px-1">

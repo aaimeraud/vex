@@ -58,19 +58,19 @@ export function AdminShell({
           <PushOnLaunch toAnswer={inboxSections(rows).toAnswer.length} />
           {/* The list lies on the page, like the user's. */}
           <div
-            className={cn(PANEL, "relative isolate w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
+            className={cn(PANEL, "w-full md:w-80 md:shrink-0", conversationOpen && "hidden md:flex")}
           >
-            <ListBouquet />
             <header className="flex items-center gap-2 px-5 pt-6 pb-3">
               <span className="font-serif text-greeting leading-none lowercase">vex</span>
-              <span className="rounded-full bg-muted px-1.5 font-mono text-meta tracking-widest uppercase">
-                {fr("admin")}
+              <span className="rounded-full border border-border px-2 text-meta">
+                {fr("Admin")}
               </span>
               <LockButton className="ml-auto" />
             </header>
             <nav aria-label={fr("Conversations")} className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
               <InboxList rows={rows} />
             </nav>
+            <ListBouquet />
             <footer className="flex items-center justify-between gap-2 px-4 pb-4">
               <ProfileSettings me={me} notifications className="flex-1" />
               <SignOutButton />

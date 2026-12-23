@@ -19,6 +19,8 @@
 
 /* The theme follows the system, never a toggle. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
+/* short: a phone held sideways. */
+@custom-variant short (@media (max-height: 30rem));
 
 /* ---------------------------------------------------------------------------
  * 1. Raw tokens
@@ -75,7 +77,7 @@
   --sidebar-foreground: #17181d;
   --sidebar-primary: #17181d;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e9e5dd;
+  --sidebar-accent: #ece9e2;
   --sidebar-accent-foreground: #17181d;
   --sidebar-border: #e5e0d8;
   --sidebar-ring: oklch(0.708 0 0);
@@ -106,9 +108,8 @@
   --bouquet-veil-blur: 16px;
   /* Height of the framed bouquet when it sits above the content. */
   --bouquet-top-height: 34svh;
-  /* The list's bunch fades out upwards (a mask: only its opacity counts). */
-  --bouquet-rise-mask: linear-gradient(to top, black 35%, transparent);
-  --bouquet-rise-height: 45%;
+  /* The flower band above a list's footer. */
+  --bouquet-band-height: 8.25rem;
   /* The memory's bottom sheet on a phone: room for the note and the keyboard. */
   --memory-sheet-height: 85svh;
 

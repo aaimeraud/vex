@@ -73,7 +73,6 @@ export function ConversationList({
 
   return (
     <Sidebar variant="floating" collapsible="offcanvas">
-      <ListBouquet />
       <SidebarHeader className="gap-5 px-4 pt-6 pb-2">
         <div className="flex items-center justify-between">
           <span className="px-1 font-serif text-greeting leading-none lowercase">vex</span>
@@ -102,7 +101,7 @@ export function ConversationList({
         {now !== null &&
           groupByDay(mainList, now).map(([label, items]) => (
             <SidebarGroup key={label}>
-              <SidebarGroupLabel className="mb-1 font-mono tracking-widest uppercase">
+              <SidebarGroupLabel className="mb-1">
                 {label}
               </SidebarGroupLabel>
               <SidebarGroupContent>
@@ -125,7 +124,7 @@ export function ConversationList({
                   onClick={() => setShowArchives(!showArchives)}
                 />
               }
-              className="mb-1 gap-1 font-mono tracking-widest uppercase"
+              className="mb-1 gap-1"
             >
               {showArchives ? <ChevronDownIcon /> : <ChevronRightIcon />}
               {fr("Archives")}
@@ -144,6 +143,7 @@ export function ConversationList({
           </SidebarGroup>
         )}
       </SidebarContent>
+      <ListBouquet />
       <SidebarFooter className="flex-row items-center justify-between gap-2 px-4 pb-4">
         <ProfileSettings me={me} className="flex-1" />
         <SignOutButton />
